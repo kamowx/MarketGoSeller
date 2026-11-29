@@ -125,6 +125,11 @@ function Sellerinfo() {
         avatar,
         category,
         adrescompany,
+
+        rating: existingBusiness?.rating || "0",
+        quantityrating: existingBusiness?.quantityrating || "0",
+        allrating: existingBusiness?.allrating || "0",
+        review: existingBusiness?.review || [],
       };
 
       if (existingBusiness) {

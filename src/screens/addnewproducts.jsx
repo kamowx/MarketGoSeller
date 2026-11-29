@@ -107,6 +107,7 @@ function AddNewProducts() {
         createdAt: new Date().toISOString(),
 
         avatar: image,
+        views: "0",
         name: name.trim(),
         description: description.trim(),
         category: category,

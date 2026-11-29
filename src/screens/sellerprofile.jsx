@@ -236,6 +236,18 @@ function Sellerprofile() {
               <span>Город</span>
               <h3>{user?.city || "Не указан"}</h3>
             </div>
+            <div className="seller-profile-info-item">
+              <span>Оценка магазина</span>
+              <h3>{business?.rating || "Не указано"}</h3>
+            </div>
+            <div className="seller-profile-info-item">
+              <span>Количество оценок</span>
+              <h3>{business?.reviews || "Не указано"}</h3>
+            </div>
+            <div className="seller-profile-info-item">
+              <h3>Отзывы</h3>
+              <span>Нажмите что-бы посмотреть отзывы</span>
+            </div>
             <div className="seller-profile-info-item seller-profile-full">
               <span>Баланс</span>
               <h3>{user?.balance || "Не указан"}</h3>

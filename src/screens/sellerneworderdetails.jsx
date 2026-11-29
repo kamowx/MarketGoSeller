@@ -451,8 +451,15 @@ function Sellerneworderdetails() {
                       <p>Размер: {product.size || "—"}</p>
                       <p>Цвет: {product.color || "—"}</p>
                       <p>Количество: {quantity} шт.</p>
+
                       <p>Вес: {Number(product.weight || 0) * quantity} кг</p>
                       <strong>{formatPrice(productTotal)} сом</strong>
+                      {order.returnReason && (
+                        <p>
+                          Причина возврата:{" "}
+                          <strong>{order.returnReason}</strong>
+                        </p>
+                      )}
                     </div>
                   </div>
 

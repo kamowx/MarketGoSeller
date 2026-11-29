@@ -5,6 +5,7 @@ import SellerBottomnav from "../components/SellerBottomnav";
 
 const USERS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/users";
 const PRODUCTS_URL = "https://6af02a41b9925b27ce173abb.mockapi.io/products";
+const BUSINESS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/buisness";
 
 function Sellerproducts() {
   const navigate = useNavigate();
@@ -13,7 +14,12 @@ function Sellerproducts() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [editName, setEditName] = useState("");
   const [editPrice, setEditPrice] = useState("");
+  const [editDiscount, setEditDiscount] = useState("0");
   const [loading, setLoading] = useState(true);
+
+  // Отзывы и рейтинг магазина
+  const [business, setBusiness] = useState(null);
+  const [showReviews, setShowReviews] = useState(false);
 
   const getProducts = async () => {
     try {
@@ -42,6 +48,15 @@ function Sellerproducts() {
       );
 
       setProducts(sellerProducts);
+
+      // Получаем магазин продавца
+      const businessResponse = await axios.get(BUSINESS_URL);
+
+      const sellerBusiness = businessResponse.data.find(
+        (item) => String(item.userId) === String(currentUser.id),
+      );
+
+      setBusiness(sellerBusiness || null);
     } catch (error) {
       console.log("Ошибка получения товаров:", error);
       alert("Не удалось загрузить товары");
@@ -57,7 +72,10 @@ function Sellerproducts() {
   const openEdit = (product) => {
     setSelectedProduct(product);
     setEditName(product.name);
-    setEditPrice(product.price);
+
+    // Показываем исходную цену, а не уже сниженную
+    setEditPrice(product.originalPrice ?? product.price);
+    setEditDiscount(product.discount ?? "0");
   };
 
   const saveEdit = async () => {
@@ -66,13 +84,33 @@ function Sellerproducts() {
       return;
     }
 
+    const discount = Number(editDiscount);
+
+    if (
+      editDiscount === "" ||
+      !Number.isFinite(discount) ||
+      discount < 0 ||
+      discount > 100
+    ) {
+      alert("Скидка должна быть от 0 до 100%");
+      return;
+    }
+
     try {
+      // Исходная цена
+      const originalPrice = Number(editPrice);
+
+      // Рассчитываем цену со скидкой
+      const newPrice = originalPrice - originalPrice * (discount / 100);
+
       const response = await axios.put(
         `${PRODUCTS_URL}/${selectedProduct.id}`,
         {
           ...selectedProduct,
           name: editName.trim(),
-          price: Number(editPrice),
+          originalPrice: originalPrice,
+          discount: discount,
+          price: Number(newPrice.toFixed(2)),
         },
       );
 
@@ -108,6 +146,18 @@ function Sellerproducts() {
       alert("Не удалось удалить товар");
     }
   };
+
+  // Отзывы магазина
+  const businessReviews = Array.isArray(business?.review)
+    ? business.review
+    : [];
+
+  // Количество оценок
+  const reviewsCount = Number(business?.quantityrating || 0);
+
+  // Рейтинг магазина
+  const businessRating =
+    reviewsCount > 0 ? Number(business?.rating || 0).toFixed(1) : "Новый";
 
   return (
     <div className="seller-page">
@@ -159,6 +209,28 @@ function Sellerproducts() {
           </div>
         </div>
 
+        {/* Рейтинг и отзывы магазина */}
+        <div className="seller-reviews-summary">
+          <div>
+            <span>Рейтинг вашего магазина</span>
+
+            <h2>
+              {businessRating}
+              <i className="fa-solid fa-star"></i>
+            </h2>
+
+            <p>{reviewsCount} оценок покупателей</p>
+          </div>
+
+          <button
+            className="seller-reviews-button"
+            onClick={() => setShowReviews(true)}
+          >
+            <i className="fa-solid fa-comments"></i>
+            Посмотреть отзывы ({businessReviews.length})
+          </button>
+        </div>
+
         <div className="seller-products-heading">
           <div>
             <h2>Все товары</h2>
@@ -189,10 +261,34 @@ function Sellerproducts() {
 
                   <small>{product.weight} кг</small>
 
+                  {/* Рейтинг магазина на товаре */}
+                  <div className="seller-product-rating">
+                    <i className="fa-solid fa-star"></i>
+                    <strong>{businessRating}</strong>
+                    <span>({reviewsCount} оценок)</span>
+                  </div>
+
                   <div className="seller-product-bottom">
-                    <strong>
-                      {Number(product.price).toLocaleString("ru-RU")} сом
-                    </strong>
+                    <div className="seller-product-prices">
+                      {Number(product.discount) > 0 && (
+                        <del>
+                          {Number(
+                            product.originalPrice ?? product.price,
+                          ).toLocaleString("ru-RU")}{" "}
+                          сом
+                        </del>
+                      )}
+
+                      <strong>
+                        {Number(product.price).toLocaleString("ru-RU")} сом
+                      </strong>
+
+                      {Number(product.discount) > 0 && (
+                        <span className="seller-product-discount">
+                          -{product.discount}%
+                        </span>
+                      )}
+                    </div>
 
                     <button
                       className="seller-edit-button"
@@ -229,6 +325,7 @@ function Sellerproducts() {
         )}
       </main>
 
+      {/* Модальное окно редактирования */}
       {selectedProduct && (
         <div
           className="seller-modal-overlay"
@@ -257,16 +354,121 @@ function Sellerproducts() {
                 onChange={(e) => setEditName(e.target.value)}
               />
 
-              <label>Цена товара (сом)</label>
+              <label>Исходная цена товара (сом)</label>
               <input
                 type="number"
                 value={editPrice}
                 onChange={(e) => setEditPrice(e.target.value)}
               />
 
+              <label>Скидка (%)</label>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={editDiscount}
+                onChange={(e) => setEditDiscount(e.target.value)}
+                placeholder="Например: 20"
+              />
+
+              <div className="seller-discount-preview">
+                <span>Цена после скидки:</span>
+                <strong>
+                  {editPrice && Number(editPrice) > 0
+                    ? (
+                        Number(editPrice) *
+                        (1 - Number(editDiscount || 0) / 100)
+                      ).toLocaleString("ru-RU", {
+                        maximumFractionDigits: 2,
+                      })
+                    : 0}{" "}
+                  сом
+                </strong>
+              </div>
+
               <button className="seller-modal-save" onClick={saveEdit}>
                 Сохранить изменения
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модальное окно отзывов */}
+      {showReviews && (
+        <div
+          className="seller-modal-overlay"
+          onClick={() => setShowReviews(false)}
+        >
+          <div
+            className="seller-reviews-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="seller-modal-header">
+              <div>
+                <span>ОТЗЫВЫ ПОКУПАТЕЛЕЙ</span>
+                <h2>Отзывы о магазине</h2>
+              </div>
+
+              <button
+                className="seller-modal-close"
+                onClick={() => setShowReviews(false)}
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div className="seller-reviews-rating">
+              <strong>{businessRating}</strong>
+              <i className="fa-solid fa-star"></i>
+              <span>{reviewsCount} оценок</span>
+            </div>
+
+            <div className="seller-reviews-list">
+              {businessReviews.length > 0 ? (
+                businessReviews.map((review, index) => (
+                  <div className="seller-review-item" key={index}>
+                    <div className="seller-review-avatar">
+                      <i className="fa-solid fa-user"></i>
+                    </div>
+
+                    <div className="seller-review-content">
+                      <h4>
+                        {typeof review === "string"
+                          ? "Покупатель"
+                          : review.firstname ||
+                            review.name ||
+                            review.userName ||
+                            "Покупатель"}
+                      </h4>
+
+                      <p>
+                        {typeof review === "string"
+                          ? review
+                          : review.reviews ||
+                            review.text ||
+                            review.comment ||
+                            review.review ||
+                            "Отзыв без текста"}
+                      </p>
+
+                      {review.rating && (
+                        <span className="seller-review-stars">
+                          {"★".repeat(Number(review.rating))}
+                        </span>
+                      )}
+
+                      {review.date && <small>{review.date}</small>}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="seller-reviews-empty">
+                  <i className="fa-solid fa-comments"></i>
+                  <h3>Пока нет отзывов</h3>
+                  <p>Отзывы покупателей появятся здесь</p>
+                </div>
+              )}
             </div>
           </div>
         </div>

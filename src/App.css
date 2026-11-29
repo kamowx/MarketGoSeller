@@ -7974,3 +7974,217 @@
 .seller-give-order-button:hover {
   background: #000;
 }
+
+.seller-reviews-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px;
+  margin: 25px 0;
+  background: #fff;
+  border: 1px solid #eee;
+  border-radius: 10px;
+}
+
+.seller-reviews-summary span {
+  color: #777;
+  font-size: 14px;
+}
+
+.seller-reviews-summary h2 {
+  margin: 8px 0 4px;
+  font-size: 28px;
+}
+
+.seller-reviews-summary h2 i,
+.seller-product-rating i,
+.seller-reviews-rating i {
+  color: #f5b400;
+  margin-left: 7px;
+}
+
+.seller-reviews-summary p {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+}
+
+.seller-reviews-button {
+  padding: 12px 18px;
+  border: 1px solid #222;
+  border-radius: 7px;
+  background: #222;
+  color: #fff;
+  cursor: pointer;
+}
+
+.seller-product-rating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.seller-product-rating i {
+  margin: 0;
+}
+
+.seller-product-rating span {
+  color: #888;
+}
+
+.seller-product-prices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.seller-product-prices del {
+  color: #999;
+  font-size: 13px;
+}
+
+.seller-product-prices strong {
+  color: #222;
+  font-size: 18px;
+}
+
+.seller-product-discount {
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: #fff0f0;
+  color: #d93025;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.seller-discount-preview {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px;
+  margin: 15px 0;
+  border-radius: 7px;
+  background: #f7f7f7;
+}
+
+.seller-discount-preview span {
+  color: #777;
+  font-size: 13px;
+}
+
+.seller-discount-preview strong {
+  color: #222;
+}
+
+.seller-reviews-modal {
+  width: 100%;
+  max-width: 550px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 25px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.seller-reviews-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.seller-reviews-rating strong {
+  font-size: 25px;
+}
+
+.seller-reviews-rating i {
+  margin: 0;
+}
+
+.seller-reviews-rating span {
+  color: #888;
+  font-size: 13px;
+}
+
+.seller-reviews-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.seller-review-item {
+  display: flex;
+  gap: 13px;
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.seller-review-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #f1f1f1;
+  color: #555;
+}
+
+.seller-review-content h4 {
+  margin: 0 0 7px;
+  font-size: 14px;
+}
+
+.seller-review-content p {
+  margin: 0 0 7px;
+  color: #555;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.seller-review-stars {
+  color: #f5b400;
+}
+
+.seller-review-content small {
+  display: block;
+  margin-top: 6px;
+  color: #999;
+}
+
+.seller-reviews-empty {
+  padding: 35px 10px;
+  text-align: center;
+  color: #888;
+}
+
+.seller-reviews-empty i {
+  font-size: 30px;
+}
+
+.seller-reviews-empty h3 {
+  color: #222;
+}
+
+@media (max-width: 600px) {
+  .seller-reviews-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .seller-reviews-button {
+    width: 100%;
+  }
+
+  .seller-reviews-modal {
+    padding: 18px;
+  }
+}
