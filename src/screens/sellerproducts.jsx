@@ -12,6 +12,7 @@ function Sellerproducts() {
 
   const [products, setProducts] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [promateProduct, setPromateProduct] = useState(null);
   const [editName, setEditName] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDiscount, setEditDiscount] = useState("0");
@@ -20,6 +21,40 @@ function Sellerproducts() {
   // Отзывы и рейтинг магазина
   const [business, setBusiness] = useState(null);
   const [showReviews, setShowReviews] = useState(false);
+  const [currentSeller, setCurrentSeller] = useState(null);
+  const [promoteDays, setPromoteDays] = useState("");
+  const [promoteColor, setPromoteColor] = useState("#ff0000");
+
+  // Проверка окончания продвижения
+  const checkPromotions = async (productsList) => {
+    const now = new Date();
+
+    const updatedProducts = await Promise.all(
+      productsList.map(async (product) => {
+        if (
+          (product.promote === true || product.promote === "true") &&
+          product.promotefinishdate &&
+          new Date(product.promotefinishdate) <= now
+        ) {
+          try {
+            const response = await axios.put(`${PRODUCTS_URL}/${product.id}`, {
+              ...product,
+              promote: false,
+            });
+
+            return response.data;
+          } catch (error) {
+            console.log("Ошибка завершения продвижения:", error);
+            return product;
+          }
+        }
+
+        return product;
+      }),
+    );
+
+    return updatedProducts;
+  };
 
   const getProducts = async () => {
     try {
@@ -41,13 +76,17 @@ function Sellerproducts() {
         return;
       }
 
+      setCurrentSeller(currentUser);
+
       const productsResponse = await axios.get(PRODUCTS_URL);
 
       const sellerProducts = productsResponse.data.filter(
         (item) => String(item.userId) === String(currentUser.id),
       );
 
-      setProducts(sellerProducts);
+      const activeProducts = await checkPromotions(sellerProducts);
+
+      setProducts(activeProducts);
 
       // Получаем магазин продавца
       const businessResponse = await axios.get(BUSINESS_URL);
@@ -73,7 +112,6 @@ function Sellerproducts() {
     setSelectedProduct(product);
     setEditName(product.name);
 
-    // Показываем исходную цену, а не уже сниженную
     setEditPrice(product.originalPrice ?? product.price);
     setEditDiscount(product.discount ?? "0");
   };
@@ -97,10 +135,8 @@ function Sellerproducts() {
     }
 
     try {
-      // Исходная цена
       const originalPrice = Number(editPrice);
 
-      // Рассчитываем цену со скидкой
       const newPrice = originalPrice - originalPrice * (discount / 100);
 
       const response = await axios.put(
@@ -147,17 +183,103 @@ function Sellerproducts() {
     }
   };
 
-  // Отзывы магазина
   const businessReviews = Array.isArray(business?.review)
     ? business.review
     : [];
 
-  // Количество оценок
   const reviewsCount = Number(business?.quantityrating || 0);
 
-  // Рейтинг магазина
   const businessRating =
     reviewsCount > 0 ? Number(business?.rating || 0).toFixed(1) : "Новый";
+
+  const openPromote = (product) => {
+    setPromoteDays("");
+    setPromoteColor("#ff0000");
+    setPromateProduct(product);
+  };
+
+  const promotePrice = Number(promoteDays || 0) * 100;
+
+  const payForPromotion = async () => {
+    if (!promateProduct) return;
+
+    if (!promoteDays || ![1, 3, 7].includes(Number(promoteDays))) {
+      alert("Выберите срок продвижения");
+      return;
+    }
+
+    if (!currentSeller) {
+      alert("Не удалось получить данные продавца");
+      return;
+    }
+
+    const currentBalance = Number(currentSeller.balance || 0);
+
+    if (currentBalance < promotePrice) {
+      alert(
+        `Недостаточно средств на балансе. Нужно ${promotePrice} сом, доступно ${currentBalance} сом.`,
+      );
+      return;
+    }
+
+    const startDate = new Date();
+    const finishDate = new Date(startDate);
+    finishDate.setDate(finishDate.getDate() + Number(promoteDays));
+
+    const oldBalance = currentBalance;
+    const newBalance = oldBalance - promotePrice;
+
+    try {
+      const userResponse = await axios.put(`${USERS_URL}/${currentSeller.id}`, {
+        ...currentSeller,
+        balance: newBalance,
+      });
+
+      try {
+        const productResponse = await axios.put(
+          `${PRODUCTS_URL}/${promateProduct.id}`,
+          {
+            ...promateProduct,
+            promote: true,
+            promoteprice: promotePrice,
+            promotecolor: promoteColor,
+            promotestartdate: startDate.toISOString(),
+            promotefinishdate: finishDate.toISOString(),
+          },
+        );
+
+        setCurrentSeller(userResponse.data);
+
+        setProducts((prev) =>
+          prev.map((product) =>
+            String(product.id) === String(promateProduct.id)
+              ? productResponse.data
+              : product,
+          ),
+        );
+
+        setPromateProduct(null);
+        setPromoteDays("");
+        setPromoteColor("#ff0000");
+
+        alert("Товар успешно продвигается!");
+      } catch (productError) {
+        const rollbackResponse = await axios.put(
+          `${USERS_URL}/${currentSeller.id}`,
+          {
+            ...userResponse.data,
+            balance: oldBalance,
+          },
+        );
+
+        setCurrentSeller(rollbackResponse.data);
+        throw productError;
+      }
+    } catch (error) {
+      console.log("Ошибка оплаты продвижения:", error);
+      alert("Не удалось оплатить продвижение. Деньги не должны быть списаны.");
+    }
+  };
 
   return (
     <div className="seller-page">
@@ -288,6 +410,43 @@ function Sellerproducts() {
                           -{product.discount}%
                         </span>
                       )}
+
+                      {(product?.promote === true ||
+                        product?.promote === "true") &&
+                        product?.promotefinishdate &&
+                        new Date(product.promotefinishdate) > new Date() && (
+                          <small className="text-com">
+                            <details>
+                              <summary style={{ color: "red" }}>
+                                Этот товар находится на продвижении
+                              </summary>
+                              Начало:{" "}
+                              {product.promotestartdate
+                                ? new Date(
+                                    product.promotestartdate,
+                                  ).toLocaleString("ru-RU")
+                                : "—"}
+                              <br />
+                              Конец:{" "}
+                              {new Date(
+                                product.promotefinishdate,
+                              ).toLocaleString("ru-RU")}
+                              <br />
+                              Цвет:{" "}
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  width: "14px",
+                                  height: "14px",
+                                  background: product.promotecolor || "#ff0000",
+                                  border: "1px solid #ccc",
+                                  verticalAlign: "middle",
+                                }}
+                              ></span>{" "}
+                              {product.promotecolor || "#ff0000"}
+                            </details>
+                          </small>
+                        )}
                     </div>
 
                     <button
@@ -296,6 +455,14 @@ function Sellerproducts() {
                     >
                       <i className="fa-solid fa-pen"></i>
                       Редактировать
+                    </button>
+
+                    <button
+                      className="seller-edit-button"
+                      onClick={() => openPromote(product)}
+                    >
+                      <i className="fa-solid fa-pen"></i>
+                      Продвигать
                     </button>
 
                     <button
@@ -388,6 +555,128 @@ function Sellerproducts() {
 
               <button className="seller-modal-save" onClick={saveEdit}>
                 Сохранить изменения
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Модальное окно продвижения */}
+      {promateProduct && (
+        <div
+          className="seller-modal-overlay"
+          onClick={() => setPromateProduct(null)}
+        >
+          <div
+            className="seller-promote-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="seller-modal-header">
+              <div>
+                <span>ПРОДВИЖЕНИЕ ТОВАРА</span>
+                <h2>Продвигайте свой товар</h2>
+              </div>
+
+              <button
+                className="seller-modal-close"
+                onClick={() => setPromateProduct(null)}
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div className="seller-promote-body">
+              <div className="seller-promote-product">
+                <img src={promateProduct.avatar} alt={promateProduct.name} />
+
+                <div>
+                  <span>ВАШ ТОВАР</span>
+                  <h3>{promateProduct.name}</h3>
+                  <strong>
+                    {Number(promateProduct.price).toLocaleString("ru-RU")} сом
+                  </strong>
+                </div>
+              </div>
+
+              <div className="seller-promote-info">
+                <i className="fa-solid fa-bullhorn"></i>
+                <div>
+                  <h3>Больше внимания вашему товару</h3>
+                  <p>
+                    Продвижение поможет вашему товару выделиться среди остальных
+                    и привлечь больше покупателей.
+                  </p>
+                </div>
+              </div>
+
+              <h3 className="seller-promote-title">Преимущества продвижения</h3>
+
+              <div className="seller-promote-benefits">
+                <div>
+                  <i className="fa-solid fa-arrow-trend-up"></i>
+                  <span>Выше в списке товаров</span>
+                </div>
+
+                <div>
+                  <i className="fa-solid fa-eye"></i>
+                  <span>Больше просмотров</span>
+                </div>
+
+                <div>
+                  <i className="fa-solid fa-users"></i>
+                  <span>Больше потенциальных покупателей</span>
+                </div>
+              </div>
+
+              <div className="seller-promote-coming">
+                {/* ВЫБОР ЦВЕТА ПРОДВИЖЕНИЯ */}
+                <div className="seller-promote-color">
+                  <label>Цвет продвижения</label>
+
+                  <div className="seller-promote-color-input">
+                    <input
+                      type="color"
+                      value={promoteColor}
+                      onChange={(e) => setPromoteColor(e.target.value)}
+                    />
+
+                    <span>{promoteColor}</span>
+                  </div>
+                </div>
+
+                <select
+                  className="seller-promote-select"
+                  value={promoteDays}
+                  onChange={(e) => setPromoteDays(e.target.value)}
+                >
+                  <option value="">Выберите срок продвижения</option>
+                  <option value="1">1 день — 100 сом</option>
+                  <option value="3">3 дня — 300 сом</option>
+                  <option value="7">7 дней — 700 сом</option>
+                </select>
+
+                <div className="seller-promote-price">
+                  <span>Стоимость продвижения</span>
+                  <strong>{promotePrice.toLocaleString("ru-RU")} сом</strong>
+                </div>
+
+                <div className="seller-promote-balance">
+                  <span>Ваш баланс</span>
+                  <strong>
+                    {Number(currentSeller?.balance || 0).toLocaleString(
+                      "ru-RU",
+                    )}{" "}
+                    сом
+                  </strong>
+                </div>
+              </div>
+
+              <button
+                className="seller-promote-close-button"
+                onClick={payForPromotion}
+                disabled={!promoteDays}
+              >
+                Оплатить и продвигать
               </button>
             </div>
           </div>
