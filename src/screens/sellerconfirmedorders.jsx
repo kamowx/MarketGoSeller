@@ -48,7 +48,7 @@ function Sellerconfirmedorders() {
       const sellerOrders = [];
 
       ordersResponse.data.forEach((order) => {
-        // Новый формат: заказ содержит storeOrders
+        // Новый формат: заказ 
         if (Array.isArray(order.storeOrders) && order.storeOrders.length > 0) {
           const myStoreOrder = order.storeOrders.find(
             (item) => String(item.sellerId) === String(seller.id),
@@ -98,7 +98,7 @@ function Sellerconfirmedorders() {
     }
   };
 
-  // Возвращает ID товара без изменения
+  // Возвращает ID товара
   const orderProductId = (productId) => productId;
 
   useEffect(() => {

@@ -412,7 +412,6 @@ function Sellerneworderdetails() {
 
   const isPickup = order.pickupId && String(order.pickupId) !== "Нет";
 
-  // Кнопки показываются по главному статусу заказа
   const isReturnRequest =
     order.orderstatus === "Ожидание возврата подтверждения продавец";
 

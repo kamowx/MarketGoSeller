@@ -21,7 +21,7 @@ function Sellerprofile() {
 
   const [saving, setSaving] = useState(false);
 
-  // ДОБАВЛЕНО: состояние личных данных
+  // состояние личных данных
   const [showProfile, setShowProfile] = useState(false);
 
   const [editingProfile, setEditingProfile] = useState({

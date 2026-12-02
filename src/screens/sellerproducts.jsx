@@ -88,7 +88,7 @@ function Sellerproducts() {
 
       setProducts(activeProducts);
 
-      // Получаем магазин продавца
+      //  магазин продавца
       const businessResponse = await axios.get(BUSINESS_URL);
 
       const sellerBusiness = businessResponse.data.find(
