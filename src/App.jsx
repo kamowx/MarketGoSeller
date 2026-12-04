@@ -17,6 +17,8 @@ import Sellercourierorders from "./screens/sellercourierorders";
 import Sellercourierdetails from "./screens/sellercourierdetails";
 import Sellercompletedorders from "./screens/sellercompletedorders";
 import Sellercourieraccepted from "./screens/sellercourieraccepted";
+import Chatseller from "./screens/chatseller";
+import Chatmenu from "./screens/chatmenu";
 import Return from "./screens/return";
 
 function App() {
@@ -33,6 +35,8 @@ function App() {
         <Route path="/sellerneworders" element={<Sellerneworders />} />
         <Route path="/sellercourierorders" element={<Sellercourierorders />} />
         <Route path="/return" element={<Return />} />
+        <Route path="/chatseller/:id" element={<Chatseller />} />
+        <Route path="/chatmenu" element={<Chatmenu />} />
         <Route
           path="/sellercourieraccepted"
           element={<Sellercourieraccepted />}

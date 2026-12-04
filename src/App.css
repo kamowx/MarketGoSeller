@@ -8356,3 +8356,545 @@
   font-weight: 600;
   text-transform: uppercase;
 }
+.chatseller-page {
+  min-height: 100vh;
+  background: #f7f7f7;
+  color: #111;
+  padding-bottom: 30px;
+}
+
+.chatseller-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 5%;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.chatseller-back {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e5e5;
+  background: #fff;
+  color: #111;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.chatseller-header-info h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.chatseller-header-info p {
+  margin: 5px 0 0;
+  color: #777;
+  font-size: 13px;
+}
+
+.chatseller-container {
+  width: min(100% - 40px, 900px);
+  margin: 30px auto;
+}
+
+.chatseller-product {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+}
+
+.chatseller-product-image {
+  width: 110px;
+  height: 110px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f0f0f0;
+  color: #aaa;
+  font-size: 30px;
+}
+
+.chatseller-product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chatseller-product-info {
+  min-width: 0;
+}
+
+.chatseller-product-label {
+  color: #888;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.chatseller-product-info h2 {
+  margin: 7px 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.chatseller-product-info strong {
+  display: block;
+  color: #e32626;
+  font-size: 17px;
+}
+
+.chatseller-product-info p {
+  margin: 8px 0 0;
+  color: #777;
+  font-size: 12px;
+}
+
+/* ЧАТ */
+
+.chatseller-chat {
+  display: flex;
+  flex-direction: column;
+  height: min(70vh, 700px);
+  min-height: 480px;
+  margin-top: 20px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  overflow: hidden;
+}
+
+.chatseller-chat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+  border-bottom: 1px solid #eee;
+  flex-shrink: 0;
+}
+
+.chatseller-chat-heading h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.chatseller-chat-heading span {
+  color: #888;
+  font-size: 12px;
+}
+
+/* Сообщения прокручиваются отдельно */
+
+.chatseller-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.chatseller-message {
+  max-width: 75%;
+  padding: 13px 16px;
+}
+
+.chatseller-message p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.chatseller-message span {
+  display: block;
+  margin-top: 7px;
+  font-size: 11px;
+  text-align: right;
+  opacity: 0.65;
+}
+
+.chatseller-message-seller {
+  align-self: flex-start;
+  background: #f1f1f1;
+  color: #111;
+}
+
+.chatseller-message-user {
+  align-self: flex-end;
+  background: #e32626;
+  color: #fff;
+}
+
+/* Поле ввода и кнопка отправки */
+
+.chatseller-input-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid #eee;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.chatseller-input-area input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 15px;
+  border: 1px solid #ddd;
+  outline: none;
+  background: #fff;
+  color: #111;
+  font-size: 16px;
+}
+
+.chatseller-input-area input:focus {
+  border-color: #111;
+}
+
+.chatseller-input-area button {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 0;
+  background: #e32626;
+  color: #fff;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+/* МОБИЛЬНАЯ ВЕРСИЯ */
+
+@media (max-width: 600px) {
+  .chatseller-page {
+    min-height: 100dvh;
+    padding-bottom: 0;
+  }
+
+  .chatseller-header {
+    padding: 15px 16px;
+  }
+
+  .chatseller-header-info h1 {
+    font-size: 19px;
+  }
+
+  .chatseller-container {
+    width: calc(100% - 24px);
+    margin: 16px auto;
+  }
+
+  .chatseller-product {
+    gap: 13px;
+    padding: 13px;
+  }
+
+  .chatseller-product-image {
+    width: 85px;
+    height: 85px;
+  }
+
+  .chatseller-product-info h2 {
+    font-size: 15px;
+  }
+
+  .chatseller-product-info strong {
+    font-size: 15px;
+  }
+
+  .chatseller-chat {
+    height: 65dvh;
+    min-height: 300px;
+    margin-top: 14px;
+  }
+
+  .chatseller-chat-heading {
+    padding: 14px 16px;
+  }
+
+  .chatseller-messages {
+    padding: 16px;
+  }
+
+  .chatseller-message {
+    max-width: 85%;
+  }
+
+  .chatseller-input-area {
+    gap: 8px;
+    padding: 10px;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+
+  .chatseller-input-area input,
+  .chatseller-input-area button {
+    height: 44px;
+  }
+
+  .chatseller-input-area button {
+    width: 44px;
+  }
+}
+.chatmenu-page {
+  min-height: 100vh;
+  background: #f7f7f7;
+  color: #111;
+}
+
+.chatmenu-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 5%;
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.chatmenu-back {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #e5e5e5;
+  background: #fff;
+  color: #111;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.chatmenu-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.chatmenu-header p {
+  margin: 5px 0 0;
+  color: #777;
+  font-size: 13px;
+}
+
+.chatmenu-container {
+  width: min(100% - 40px, 850px);
+  margin: 30px auto;
+}
+
+.chatmenu-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding: 0 16px;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+}
+
+.chatmenu-search i {
+  color: #888;
+}
+
+.chatmenu-search input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #111;
+  font-size: 14px;
+}
+
+.chatmenu-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 28px 0 14px;
+}
+
+.chatmenu-title h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.chatmenu-title span {
+  color: #888;
+  font-size: 13px;
+}
+
+.chatmenu-list {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+}
+
+.chatmenu-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 18px;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.chatmenu-item:last-child {
+  border-bottom: 0;
+}
+
+.chatmenu-item:hover {
+  background: #fafafa;
+}
+
+.chatmenu-avatar {
+  width: 55px;
+  height: 55px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f0f0f0;
+  color: #777;
+  font-size: 22px;
+}
+
+.chatmenu-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chatmenu-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.chatmenu-name,
+.chatmenu-last-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chatmenu-name h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.chatmenu-name span {
+  flex-shrink: 0;
+  color: #999;
+  font-size: 11px;
+}
+
+.chatmenu-last-message {
+  margin-top: 8px;
+}
+
+.chatmenu-last-message p {
+  overflow: hidden;
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chatmenu-unread {
+  min-width: 21px;
+  height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  background: #e32626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chatmenu-empty {
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.chatmenu-empty i {
+  color: #bbb;
+  font-size: 40px;
+}
+
+.chatmenu-empty h3 {
+  margin: 15px 0 7px;
+}
+
+.chatmenu-empty p {
+  margin: 0;
+  color: #888;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .chatmenu-header {
+    padding: 15px 16px;
+  }
+
+  .chatmenu-header h1 {
+    font-size: 19px;
+  }
+
+  .chatmenu-container {
+    width: calc(100% - 24px);
+    margin: 16px auto;
+  }
+
+  .chatmenu-item {
+    gap: 12px;
+    padding: 14px 11px;
+  }
+
+  .chatmenu-avatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .chatmenu-name h3 {
+    font-size: 14px;
+  }
+
+  .chatmenu-last-message p {
+    font-size: 12px;
+  }
+}
+
+/* Кнопка чата с продавцом */
+.product-chat-button {
+  width: 100%;
+  height: 50px;
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.product-chat-button:hover {
+  background: #111;
+  color: #fff;
+}

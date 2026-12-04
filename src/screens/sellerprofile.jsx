@@ -256,6 +256,19 @@ function Sellerprofile() {
         </div>
 
         <div className="seller-profile-actions">
+          <Link to="/chatmenu" className="seller-profile-action">
+            <div className="seller-profile-action-icon">
+              <i class="fa-solid fa-comment"></i>
+            </div>
+
+            <div>
+              <h3>Мои сообщении</h3>
+              <p>Отвечайте сообщениям</p>
+            </div>
+
+            <i className="fa-solid fa-chevron-right"></i>
+          </Link>
+
           <Link
             to=""
             className="seller-profile-action"
