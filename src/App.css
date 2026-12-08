@@ -8898,3 +8898,296 @@
   background: #111;
   color: #fff;
 }
+.chatseller-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.chatseller-header-avatar,
+.chatseller-message-avatar {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eee;
+  color: #555;
+  border-radius: 50%;
+}
+
+.chatseller-header-avatar img,
+.chatseller-message-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chatseller-header-info h1 {
+  margin: 0;
+}
+
+.chatseller-header-info p {
+  margin: 4px 0 0;
+  color: #888;
+  font-size: 12px;
+}
+
+.chatseller-message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.chatseller-message-row-user {
+  justify-content: flex-end;
+}
+
+.chatseller-message-row-seller {
+  justify-content: flex-start;
+}
+
+.chatseller-message-row-user .chatseller-message-avatar {
+  order: 2;
+}
+
+.chatseller-message-row-user .chatseller-message {
+  order: 1;
+}
+
+.chatseller-message-row-seller .chatseller-message-avatar {
+  order: 1;
+}
+
+.chatseller-message-row-seller .chatseller-message {
+  order: 2;
+}
+
+.chatseller-message {
+  max-width: min(75%, 520px);
+  min-width: 70px;
+}
+
+.chatseller-message p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.chatseller-message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 10px;
+  color: #777;
+}
+
+.chatseller-message-seller .chatseller-message-meta {
+  justify-content: flex-start;
+}
+
+.chatseller-read-status {
+  color: #777;
+}
+
+.chatseller-read-status.is-read {
+  color: #c62828;
+}
+
+@media (max-width: 600px) {
+  .chatseller-message {
+    max-width: 82%;
+  }
+
+  .chatseller-message-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .chatseller-header-avatar {
+    width: 34px;
+    height: 34px;
+  }
+}
+.chatmenu-item {
+  position: relative;
+}
+
+.chatmenu-delete {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  margin-left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #e5e5e5;
+  border-radius: 0;
+  background: #fff;
+  color: #777;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.chatmenu-delete:hover {
+  border-color: #e53935;
+  color: #e53935;
+}
+
+.chatmenu-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .chatmenu-delete {
+    width: 34px;
+    height: 34px;
+    margin-left: 8px;
+  }
+}
+
+/* VIP */
+.seller-profile-vip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+  margin: 20px 0;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+}
+
+.seller-profile-vip h3 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  color: #111;
+}
+
+.seller-profile-vip p {
+  margin: 0 0 10px;
+  color: #777;
+  font-size: 14px;
+}
+
+.seller-profile-vip strong {
+  color: #111;
+}
+
+.seller-profile-vip-button {
+  flex-shrink: 0;
+  padding: 13px 20px;
+  border: none;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.seller-profile-vip-button:hover {
+  background: #d92332;
+}
+
+.seller-profile-vip-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.seller-profile-vip-waiting {
+  padding: 12px 16px;
+  background: #f4f4f4;
+  color: #8a6200;
+  font-size: 14px;
+}
+
+.seller-vip-modal {
+  max-width: 420px;
+}
+
+.seller-vip-price {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 24px;
+  margin: 20px 0;
+  background: #f6f6f6;
+}
+
+.seller-vip-price strong {
+  font-size: 32px;
+  color: #111;
+}
+
+.seller-vip-price span {
+  color: #777;
+}
+
+.seller-vip-payment-info {
+  padding: 0 4px;
+  margin-bottom: 20px;
+}
+
+.seller-vip-payment-info p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .seller-profile-vip {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .seller-profile-vip-button {
+    width: 100%;
+  }
+}
+.seller-autoreply-textarea {
+  width: 100%;
+  min-height: 130px;
+  padding: 14px;
+  border: 1px solid #ddd;
+  border-radius: 0;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.seller-autoreply-textarea:focus {
+  border-color: #111;
+}
+
+.seller-autoreply-counter {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  color: #777;
+  margin-top: 5px;
+}
+
+.seller-autoreply-delete {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: 1px solid #ddd;
+  background: white;
+  color: #d22;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.seller-profile-autoreply-button {
+  margin-top: 10px;
+}

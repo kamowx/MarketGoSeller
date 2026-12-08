@@ -6,6 +6,9 @@ import SellerBottomnav from "../components/SellerBottomnav";
 const USERS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/users";
 const BUSINESS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/buisness";
 
+const VIP_PRICE = 200;
+const VIP_DAYS = 30;
+
 function Sellerprofile() {
   const navigate = useNavigate();
 
@@ -13,16 +16,16 @@ function Sellerprofile() {
   const [business, setBusiness] = useState(null);
 
   const [showBusiness, setShowBusiness] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showVip, setShowVip] = useState(false);
+  const [showAutoReply, setShowAutoReply] = useState(false);
+  const [autoReplyText, setAutoReplyText] = useState("");
+
   const [editingBusiness, setEditingBusiness] = useState({
     name: "",
     avatar: "",
     adrescompany: "",
   });
-
-  const [saving, setSaving] = useState(false);
-
-  // состояние личных данных
-  const [showProfile, setShowProfile] = useState(false);
 
   const [editingProfile, setEditingProfile] = useState({
     firstname: "",
@@ -31,8 +34,10 @@ function Sellerprofile() {
     city: "",
   });
 
+  const [saving, setSaving] = useState(false);
+
   const getSellerData = async () => {
-    const uid = localStorage.getItem("uid");
+    const uid = localStorage.getItem("uid")?.replaceAll('"', "");
 
     if (!uid) {
       navigate("/sellersignin", { replace: true });
@@ -43,7 +48,7 @@ function Sellerprofile() {
       const usersResponse = await axios.get(USERS_URL);
 
       const currentUser = usersResponse.data.find(
-        (item) => String(item.uid) === String(uid),
+        (item) => String(item.uid).replaceAll('"', "") === String(uid),
       );
 
       if (!currentUser || currentUser.role !== "seller") {
@@ -74,9 +79,30 @@ function Sellerprofile() {
 
       const businessResponse = await axios.get(BUSINESS_URL);
 
-      const currentBusiness = businessResponse.data.find(
+      let currentBusiness = businessResponse.data.find(
         (item) => String(item.userId) === String(currentUser.id),
       );
+
+      // Проверяем окончание VIP
+      if (currentBusiness?.vip) {
+        const vipDate = new Date(currentBusiness.vip);
+
+        if (
+          Number.isNaN(vipDate.getTime()) ||
+          vipDate.getTime() <= Date.now()
+        ) {
+          const response = await axios.put(
+            `${BUSINESS_URL}/${currentBusiness.id}`,
+            {
+              ...currentBusiness,
+              vip: "",
+              autoReply: "",
+            },
+          );
+
+          currentBusiness = response.data;
+        }
+      }
 
       setBusiness(currentBusiness || null);
     } catch (error) {
@@ -89,6 +115,7 @@ function Sellerprofile() {
     getSellerData();
   }, []);
 
+  // ОТКРЫТИЕ РЕДАКТИРОВАНИЯ МАГАЗИНА
   const openBusiness = () => {
     if (!business) {
       alert("Информация о магазине не найдена");
@@ -104,6 +131,7 @@ function Sellerprofile() {
     setShowBusiness(true);
   };
 
+  // СОХРАНЕНИЕ МАГАЗИНА
   const updateBusiness = async (e) => {
     e.preventDefault();
 
@@ -139,7 +167,7 @@ function Sellerprofile() {
     }
   };
 
-  // ДОБАВЛЕНО: открытие редактирования личных данных
+  // ОТКРЫТИЕ ЛИЧНЫХ ДАННЫХ
   const openProfile = () => {
     if (!user) return;
 
@@ -153,7 +181,7 @@ function Sellerprofile() {
     setShowProfile(true);
   };
 
-  // ДОБАВЛЕНО: сохранение личных данных
+  // СОХРАНЕНИЕ ЛИЧНЫХ ДАННЫХ
   const updateProfile = async (e) => {
     e.preventDefault();
 
@@ -179,6 +207,254 @@ function Sellerprofile() {
       setSaving(false);
     }
   };
+
+  // ЗАЯВКА НА СНЯТИЕ БЛОКИРОВКИ
+  const sendUnblockRequest = async () => {
+    if (!business || saving) return;
+
+    if (business.status !== "Заблокирован") return;
+
+    const confirmed = window.confirm(
+      "Отправить заявку администрации на снятие блокировки?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setSaving(true);
+
+      const response = await axios.put(`${BUSINESS_URL}/${business.id}`, {
+        ...business,
+        status: "Ожидание на снятие блока",
+      });
+
+      setBusiness(response.data);
+
+      alert("Заявка отправлена администрации");
+    } catch (error) {
+      console.log("Ошибка отправки заявки:", error);
+      alert("Не удалось отправить заявку");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ОТКРЫТИЕ НАСТРОЙКИ АВТООТВЕТА
+  const openAutoReply = () => {
+    if (!business) return;
+
+    const active =
+      business.vip && new Date(business.vip).getTime() > Date.now();
+    if (!active) {
+      alert("Для автоответа необходимо активировать VIP");
+      return;
+    }
+
+    setAutoReplyText(business.autoReply || "");
+    setShowAutoReply(true);
+  };
+
+  // СОХРАНЕНИЕ АВТООТВЕТА В BUSINESS
+  const saveAutoReply = async (e) => {
+    e.preventDefault();
+    if (!business || saving) return;
+
+    const active =
+      business.vip && new Date(business.vip).getTime() > Date.now();
+    if (!active) {
+      alert("Срок VIP закончился. Автоответ недоступен");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      const response = await axios.get(`${BUSINESS_URL}/${business.id}`);
+      const freshBusiness = response.data;
+      const vipDate = new Date(freshBusiness.vip);
+
+      if (
+        !freshBusiness.vip ||
+        Number.isNaN(vipDate.getTime()) ||
+        vipDate.getTime() <= Date.now()
+      ) {
+        const expiredResponse = await axios.put(
+          `${BUSINESS_URL}/${freshBusiness.id}`,
+          {
+            ...freshBusiness,
+            vip: "",
+            autoReply: "",
+          },
+        );
+        setBusiness(expiredResponse.data);
+        setShowAutoReply(false);
+        alert("VIP закончился. Автоответ удалён");
+        return;
+      }
+
+      const updated = await axios.put(`${BUSINESS_URL}/${freshBusiness.id}`, {
+        ...freshBusiness,
+        autoReply: autoReplyText.trim(),
+      });
+
+      setBusiness(updated.data);
+      setShowAutoReply(false);
+      alert("Автоответ сохранён");
+    } catch (error) {
+      console.error("ОШИБКА СОХРАНЕНИЯ АВТООТВЕТА:", error);
+      alert("Не удалось сохранить автоответ");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ПОКУПКА VIP
+  const buyVip = async () => {
+    if (!user || !business || saving) return;
+
+    try {
+      setSaving(true);
+
+      const [usersResponse, businessResponse] = await Promise.all([
+        axios.get(USERS_URL),
+        axios.get(BUSINESS_URL),
+      ]);
+
+      const uid = localStorage.getItem("uid")?.replaceAll('"', "");
+
+      const freshUser = usersResponse.data.find(
+        (item) =>
+          String(item.uid).replaceAll('"', "") === String(uid) &&
+          String(item.id) === String(user.id),
+      );
+
+      const freshBusiness = businessResponse.data.find(
+        (item) => String(item.id) === String(business.id),
+      );
+
+      if (!freshUser || !freshBusiness) {
+        alert("Не удалось найти данные продавца или магазина");
+        return;
+      }
+
+      if (
+        freshBusiness.status === "Заблокирован" ||
+        freshBusiness.status === "Ожидание на снятие блока"
+      ) {
+        setBusiness(freshBusiness);
+        alert("Покупка VIP сейчас недоступна");
+        return;
+      }
+
+      const sellerBalance = Number(freshUser.balance || 0);
+
+      if (sellerBalance < VIP_PRICE) {
+        alert("Недостаточно средств на балансе");
+        return;
+      }
+
+      const admin = usersResponse.data.find((item) => item.role === "admin");
+
+      if (!admin) {
+        alert("Администратор не найден. Оплата не выполнена");
+        return;
+      }
+
+      const adminBalance = Number(admin.balance || 0);
+
+      const now = new Date();
+      const currentVipDate = freshBusiness.vip
+        ? new Date(freshBusiness.vip)
+        : null;
+
+      const vipStartDate =
+        currentVipDate &&
+        !Number.isNaN(currentVipDate.getTime()) &&
+        currentVipDate.getTime() > now.getTime()
+          ? currentVipDate
+          : now;
+
+      const vipEndDate = new Date(vipStartDate);
+      vipEndDate.setDate(vipEndDate.getDate() + VIP_DAYS);
+
+      // Списываем деньги с продавца
+      const sellerResponse = await axios.put(`${USERS_URL}/${freshUser.id}`, {
+        ...freshUser,
+        balance: sellerBalance - VIP_PRICE,
+      });
+
+      // Начис деньги админ
+      try {
+        await axios.put(`${USERS_URL}/${admin.id}`, {
+          ...admin,
+          balance: adminBalance + VIP_PRICE,
+        });
+      } catch (adminError) {
+        await axios.put(`${USERS_URL}/${freshUser.id}`, {
+          ...sellerResponse.data,
+          balance: sellerBalance,
+        });
+
+        throw adminError;
+      }
+
+      // Сохра дату окончания VIP
+      try {
+        const businessUpdate = await axios.put(
+          `${BUSINESS_URL}/${freshBusiness.id}`,
+          {
+            ...freshBusiness,
+            vip: vipEndDate.toISOString(),
+          },
+        );
+
+        setBusiness(businessUpdate.data);
+        setUser(sellerResponse.data);
+        setShowVip(false);
+
+        alert("VIP успешно куплен на 30 дней!");
+      } catch (vipError) {
+        // Возвра деньги
+        await axios.put(`${USERS_URL}/${freshUser.id}`, {
+          ...sellerResponse.data,
+          balance: sellerBalance,
+        });
+
+        await axios.put(`${USERS_URL}/${admin.id}`, {
+          ...admin,
+          balance: adminBalance,
+        });
+
+        throw vipError;
+      }
+    } catch (error) {
+      console.error("ОШИБКА ПОКУПКИ VIP:", error);
+      alert("Не удалось купить VIP. Попробуйте ещё раз");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ФОРМАТ ДАТЫ VIP
+  const formatVipDate = (value) => {
+    if (!value) return "";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleDateString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  };
+
+  const businessBlocked = business?.status === "Заблокирован";
+
+  const waitingUnblock = business?.status === "Ожидание на снятие блока";
+
+  const vipActive =
+    business?.vip && new Date(business.vip).getTime() > Date.now();
 
   return (
     <div className="seller-profile-page">
@@ -228,42 +504,136 @@ function Sellerprofile() {
               <h3>{user?.numberphone || "Не указан"}</h3>
             </div>
 
-            <div className="seller-profile-info-item ">
+            <div className="seller-profile-info-item">
               <span>Адрес магазина</span>
               <h3>{business?.adrescompany || "Не указан"}</h3>
             </div>
-            <div className="seller-profile-info-item ">
+
+            <div className="seller-profile-info-item">
               <span>Город</span>
               <h3>{user?.city || "Не указан"}</h3>
             </div>
+
             <div className="seller-profile-info-item">
               <span>Оценка магазина</span>
               <h3>{business?.rating || "Не указано"}</h3>
             </div>
+
             <div className="seller-profile-info-item">
               <span>Количество оценок</span>
-              <h3>{business?.reviews || "Не указано"}</h3>
+              <h3>{business?.quantityrating || "0"}</h3>
             </div>
+
             <div className="seller-profile-info-item">
               <h3>Отзывы</h3>
-              <span>Нажмите что-бы посмотреть отзывы</span>
+              <span>Нажмите чтобы посмотреть отзывы</span>
             </div>
+
             <div className="seller-profile-info-item seller-profile-full">
               <span>Баланс</span>
-              <h3>{user?.balance || "Не указан"}</h3>
+              <h3>{user?.balance ?? "Не указан"} сом</h3>
+            </div>
+
+            <div className="seller-profile-info-item seller-profile-full">
+              <span>Статус магазина</span>
+              <h3>{business?.status || "Активен"}</h3>
+            </div>
+
+            <div className="seller-profile-info-item seller-profile-full">
+              <span>VIP</span>
+              <h3>
+                {vipActive
+                  ? `Активен до ${formatVipDate(business.vip)}`
+                  : "Не активен"}
+              </h3>
             </div>
           </div>
         </div>
 
+        {/* VIP И ЗАЯВКА НА СНЯТИЕ БЛОКИРОВКИ */}
+        {business && (
+          <div className="seller-profile-vip">
+            {businessBlocked ? (
+              <>
+                <div>
+                  <h3>Магазин заблокирован</h3>
+                  <p>
+                    Отправьте заявку администрации для повторной проверки
+                    магазина.
+                  </p>
+                </div>
+
+                <button
+                  onClick={sendUnblockRequest}
+                  disabled={saving}
+                  className="seller-profile-vip-button"
+                >
+                  <i className="fa-solid fa-paper-plane"></i>
+                  {saving ? "Отправка..." : "Отправить на проверку"}
+                </button>
+              </>
+            ) : waitingUnblock ? (
+              <>
+                <div>
+                  <h3>Заявка отправлена</h3>
+                  <p>Ожидайте решения администрации по снятию блокировки.</p>
+                </div>
+
+                <span className="seller-profile-vip-waiting">
+                  <i className="fa-solid fa-clock"></i>
+                  Ожидание проверки
+                </span>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h3>
+                    <i className="fa-solid fa-crown"></i> MarketGo VIP
+                  </h3>
+
+                  <p>
+                    {vipActive
+                      ? `VIP действует до ${formatVipDate(business.vip)}`
+                      : "Продвигайте свой магазин с VIP на 30 дней."}
+                  </p>
+
+                  <strong>200 сом / 30 дней</strong>
+                </div>
+
+                <button
+                  onClick={() => setShowVip(true)}
+                  className="seller-profile-vip-button"
+                >
+                  <i className="fa-solid fa-crown"></i>
+                  {vipActive ? "Продлить VIP" : "Купить VIP"}
+                </button>
+
+                {vipActive && (
+                  <button
+                    type="button"
+                    onClick={openAutoReply}
+                    className="seller-profile-vip-button seller-profile-autoreply-button"
+                  >
+                    <i className="fa-solid fa-comment-dots"></i>
+                    {business.autoReply
+                      ? "Изменить автоответ"
+                      : "Настроить автоответ"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         <div className="seller-profile-actions">
           <Link to="/chatmenu" className="seller-profile-action">
             <div className="seller-profile-action-icon">
-              <i class="fa-solid fa-comment"></i>
+              <i className="fa-solid fa-comment"></i>
             </div>
 
             <div>
-              <h3>Мои сообщении</h3>
-              <p>Отвечайте сообщениям</p>
+              <h3>Мои сообщения</h3>
+              <p>Отвечайте на сообщения</p>
             </div>
 
             <i className="fa-solid fa-chevron-right"></i>
@@ -316,7 +686,7 @@ function Sellerprofile() {
 
             <div>
               <h3>Мои данные</h3>
-              <p>Изменение информации о пункте передачи</p>
+              <p>Изменение личной информации</p>
             </div>
 
             <i className="fa-solid fa-chevron-right"></i>
@@ -335,6 +705,134 @@ function Sellerprofile() {
         </div>
       </div>
 
+      {/* НАСТРОЙКА VIP-АВТООТВЕТА */}
+      {showAutoReply && (
+        <div
+          className="seller-business-modal-overlay"
+          onClick={() => !saving && setShowAutoReply(false)}
+        >
+          <form
+            className="seller-business-modal seller-autoreply-modal"
+            onSubmit={saveAutoReply}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="seller-business-modal-close"
+              onClick={() => setShowAutoReply(false)}
+              disabled={saving}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <div className="seller-business-modal-title">
+              <div className="seller-business-modal-icon">
+                <i className="fa-solid fa-comment-dots"></i>
+              </div>
+              <h2>Автоответ магазина</h2>
+              <p>
+                Покупатель автоматически получит этот текст при первом сообщении
+                в чате
+              </p>
+            </div>
+
+            <label htmlFor="seller-auto-reply">Текст автоответа</label>
+            <textarea
+              id="seller-auto-reply"
+              className="seller-autoreply-textarea"
+              value={autoReplyText}
+              onChange={(e) => setAutoReplyText(e.target.value)}
+              placeholder="Здравствуйте! Спасибо за интерес к нашему магазину. Скоро мы вам ответим."
+              rows={5}
+              maxLength={1000}
+            />
+            <span className="seller-autoreply-counter">
+              {autoReplyText.length}/1000
+            </span>
+
+            <button
+              type="submit"
+              className="seller-business-modal-save"
+              disabled={saving}
+            >
+              <i className="fa-solid fa-check"></i>
+              {saving ? "Сохранение..." : "Сохранить автоответ"}
+            </button>
+
+            {business?.autoReply && (
+              <button
+                type="button"
+                className="seller-autoreply-delete"
+                disabled={saving}
+                onClick={() => setAutoReplyText("")}
+              >
+                Очистить текст
+              </button>
+            )}
+          </form>
+        </div>
+      )}
+
+      {/* МОДАЛЬНОЕ ОКНО VIP */}
+      {showVip && (
+        <div
+          className="seller-business-modal-overlay"
+          onClick={() => !saving && setShowVip(false)}
+        >
+          <div
+            className="seller-business-modal seller-vip-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="seller-business-modal-close"
+              onClick={() => setShowVip(false)}
+              disabled={saving}
+            >
+              <i className="fa-solid fa-xmark"></i>
+            </button>
+
+            <div className="seller-business-modal-title">
+              <div className="seller-business-modal-icon">
+                <i className="fa-solid fa-crown"></i>
+              </div>
+
+              <h2>MarketGo VIP</h2>
+              <p>Подписка для вашего магазина</p>
+            </div>
+
+            <div className="seller-vip-price">
+              <strong>200 сом</strong>
+              <span>30 дней</span>
+            </div>
+
+            <div className="seller-vip-payment-info">
+              <p>
+                Ваш баланс: <strong>{user?.balance ?? 0} сом</strong>
+              </p>
+
+              <p>
+                После покупки:{" "}
+                <strong>
+                  {Math.max(0, Number(user?.balance || 0) - VIP_PRICE)} сом
+                </strong>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="seller-business-modal-save"
+              onClick={buyVip}
+              disabled={saving}
+            >
+              <i className="fa-solid fa-check"></i>
+              {saving ? "Оплата..." : "Оплатить 200 сом"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* РЕДАКТИРОВАНИЕ МАГАЗИНА */}
       {showBusiness && (
         <div
           className="seller-business-modal-overlay"
@@ -421,7 +919,7 @@ function Sellerprofile() {
         </div>
       )}
 
-      {/* ДОБАВЛЕНО: модальное окно личных данных */}
+      {/* РЕДАКТИРОВАНИЕ ЛИЧНЫХ ДАННЫХ */}
       {showProfile && (
         <div
           className="seller-business-modal-overlay"

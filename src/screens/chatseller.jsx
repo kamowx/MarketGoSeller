@@ -12,18 +12,20 @@ function ChatSeller() {
 
   const [product, setProduct] = useState(null);
   const [user, setUser] = useState(null);
+  const [counterpart, setCounterpart] = useState(null);
   const [chatRecord, setChatRecord] = useState(null);
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
-  const isChatParticipant = (chat, userId) => {
-    return (
-      String(chat.userId) === String(userId) ||
-      String(chat.mId) === String(userId)
-    );
-  };
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [messageActionLoading, setMessageActionLoading] = useState(false);
+
+  const isChatParticipant = (chat, userId) =>
+    String(chat.userId) === String(userId) ||
+    String(chat.mId) === String(userId);
 
   useEffect(() => {
     let active = true;
@@ -47,8 +49,9 @@ function ChatSeller() {
         if (!active) return;
 
         const currentProduct = productResponse.data;
+        const users = usersResponse.data;
 
-        const currentUser = usersResponse.data.find(
+        const currentUser = users.find(
           (item) => String(item.uid).replaceAll('"', "") === String(uid),
         );
 
@@ -58,7 +61,7 @@ function ChatSeller() {
           return;
         }
 
-        const seller = usersResponse.data.find(
+        const seller = users.find(
           (item) => String(item.id) === String(currentProduct.userId),
         );
 
@@ -69,7 +72,6 @@ function ChatSeller() {
         }
 
         const allChats = chatsResponse.data;
-
         let existingChat = null;
 
         if (String(currentUser.id) !== String(currentProduct.userId)) {
@@ -118,22 +120,64 @@ function ChatSeller() {
           }
         }
 
-        setProduct(currentProduct);
-        setUser(currentUser);
-        setChatRecord(existingChat);
-        setMessages(
+        const otherUserId =
+          String(currentUser.id) === String(currentProduct.userId)
+            ? existingChat?.userId
+            : currentProduct.userId;
+
+        const otherUser = users.find(
+          (item) => String(item.id) === String(otherUserId),
+        );
+
+        let loadedMessages =
           existingChat && Array.isArray(existingChat.chat)
             ? existingChat.chat
-            : [],
-        );
+            : [];
+
+        // При открытии чата входящие сообщения отмечаются просмотренными.
+        if (existingChat) {
+          let changed = false;
+
+          loadedMessages = loadedMessages.map((item) => {
+            const isIncoming = String(item.senderId) !== String(currentUser.id);
+
+            if (isIncoming && item.read !== true) {
+              changed = true;
+              return { ...item, read: true };
+            }
+
+            return item;
+          });
+
+          if (changed) {
+            const updatedChat = await axios.put(
+              `${CHATS_URL}/${existingChat.id}`,
+              {
+                ...existingChat,
+                chat: loadedMessages,
+              },
+            );
+
+            existingChat = updatedChat.data;
+            loadedMessages = Array.isArray(updatedChat.data.chat)
+              ? updatedChat.data.chat
+              : loadedMessages;
+          }
+        }
+
+        if (!active) return;
+
+        setProduct(currentProduct);
+        setUser(currentUser);
+        setCounterpart(otherUser || seller);
+        setChatRecord(existingChat);
+        setMessages(loadedMessages);
       } catch (error) {
         console.log("Ошибка загрузки чата:", error);
         alert("Не удалось открыть чат");
         navigate(-1);
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
@@ -144,7 +188,190 @@ function ChatSeller() {
     };
   }, [id, navigate]);
 
-  // ОТПРАВКА СООБЩЕНИЯ
+  const startEditMessage = (item) => {
+    if (String(item.senderId) !== String(user?.id)) return;
+    if (item.deleted) return;
+
+    setEditingId(String(item.id));
+    setEditText(item.text || "");
+  };
+
+  const cancelEditMessage = () => {
+    setEditingId(null);
+    setEditText("");
+  };
+
+  const updateMessage = async (messageId) => {
+    const text = editText.trim();
+
+    if (!text || !chatRecord || messageActionLoading) return;
+
+    try {
+      setMessageActionLoading(true);
+
+      const uid = localStorage.getItem("uid")?.replaceAll('"', "");
+
+      if (!uid || String(user.uid).replaceAll('"', "") !== String(uid)) {
+        alert("Вы не авторизованы");
+        navigate("/");
+        return;
+      }
+
+      const usersResponse = await axios.get(USERS_URL);
+
+      const verifiedUser = usersResponse.data.find(
+        (item) =>
+          String(item.uid).replaceAll('"', "") === String(uid) &&
+          String(item.id) === String(user.id),
+      );
+
+      if (!verifiedUser) {
+        alert("Пользователь не подтверждён");
+        navigate("/");
+        return;
+      }
+
+      const response = await axios.get(`${CHATS_URL}/${chatRecord.id}`);
+      const actualChat = response.data;
+
+      if (
+        !isChatParticipant(actualChat, verifiedUser.id) ||
+        String(actualChat.productId) !== String(product.id)
+      ) {
+        alert("У вас нет доступа к этой переписке");
+        navigate(-1);
+        return;
+      }
+
+      if (
+        String(actualChat.userId) !== String(chatRecord.userId) ||
+        String(actualChat.mId) !== String(chatRecord.mId)
+      ) {
+        alert("Данные участников переписки изменились");
+        navigate(-1);
+        return;
+      }
+
+      const updatedMessages = (actualChat.chat || []).map((item) => {
+        if (
+          String(item.id) === String(messageId) &&
+          String(item.senderId) === String(verifiedUser.id) &&
+          !item.deleted
+        ) {
+          return {
+            ...item,
+            text,
+            edited: true,
+            editedAt: new Date().toISOString(),
+          };
+        }
+
+        return item;
+      });
+
+      const updatedChat = await axios.put(`${CHATS_URL}/${actualChat.id}`, {
+        ...actualChat,
+        chat: updatedMessages,
+      });
+
+      setChatRecord(updatedChat.data);
+      setMessages(updatedChat.data.chat || updatedMessages);
+      cancelEditMessage();
+    } catch (error) {
+      console.log("Ошибка редактирования сообщения:", error);
+      alert("Не удалось изменить сообщение");
+    } finally {
+      setMessageActionLoading(false);
+    }
+  };
+
+  const deleteMessage = async (messageId) => {
+    if (!chatRecord || messageActionLoading) return;
+
+    if (!window.confirm("Удалить это сообщение?")) return;
+
+    try {
+      setMessageActionLoading(true);
+
+      const uid = localStorage.getItem("uid")?.replaceAll('"', "");
+
+      if (!uid || String(user.uid).replaceAll('"', "") !== String(uid)) {
+        alert("Вы не авторизованы");
+        navigate("/");
+        return;
+      }
+
+      const usersResponse = await axios.get(USERS_URL);
+
+      const verifiedUser = usersResponse.data.find(
+        (item) =>
+          String(item.uid).replaceAll('"', "") === String(uid) &&
+          String(item.id) === String(user.id),
+      );
+
+      if (!verifiedUser) {
+        alert("Пользователь не подтверждён");
+        navigate("/");
+        return;
+      }
+
+      const response = await axios.get(`${CHATS_URL}/${chatRecord.id}`);
+      const actualChat = response.data;
+
+      if (
+        !isChatParticipant(actualChat, verifiedUser.id) ||
+        String(actualChat.productId) !== String(product.id)
+      ) {
+        alert("У вас нет доступа к этой переписке");
+        navigate(-1);
+        return;
+      }
+
+      if (
+        String(actualChat.userId) !== String(chatRecord.userId) ||
+        String(actualChat.mId) !== String(chatRecord.mId)
+      ) {
+        alert("Данные участников переписки изменились");
+        navigate(-1);
+        return;
+      }
+
+      const updatedMessages = (actualChat.chat || []).map((item) => {
+        if (
+          String(item.id) === String(messageId) &&
+          String(item.senderId) === String(verifiedUser.id) &&
+          !item.deleted
+        ) {
+          return {
+            ...item,
+            text: "Сообщение удалено",
+            deleted: true,
+            deletedAt: new Date().toISOString(),
+          };
+        }
+
+        return item;
+      });
+
+      const updatedChat = await axios.put(`${CHATS_URL}/${actualChat.id}`, {
+        ...actualChat,
+        chat: updatedMessages,
+      });
+
+      setChatRecord(updatedChat.data);
+      setMessages(updatedChat.data.chat || updatedMessages);
+
+      if (String(editingId) === String(messageId)) {
+        cancelEditMessage();
+      }
+    } catch (error) {
+      console.log("Ошибка удаления сообщения:", error);
+      alert("Не удалось удалить сообщение");
+    } finally {
+      setMessageActionLoading(false);
+    }
+  };
+
   const sendMessage = async () => {
     const text = message.trim();
 
@@ -178,6 +405,14 @@ function ChatSeller() {
       let updatedMessages = [];
       let response;
 
+      const newMessage = {
+        id: Date.now().toString(),
+        senderId: verifiedUser.id,
+        text,
+        createdAt: new Date().toISOString(),
+        read: false,
+      };
+
       if (chatRecord) {
         const chatResponse = await axios.get(`${CHATS_URL}/${chatRecord.id}`);
 
@@ -208,20 +443,10 @@ function ChatSeller() {
           ? actualChat.chat
           : [];
 
-        const newMessage = {
-          id: Date.now().toString(),
-          senderId: verifiedUser.id,
-          text: text,
-          createdAt: new Date().toISOString(),
-        };
-
         updatedMessages = [...oldMessages, newMessage];
 
         response = await axios.put(`${CHATS_URL}/${actualChat.id}`, {
           ...actualChat,
-          userId: actualChat.userId,
-          mId: actualChat.mId,
-          productId: actualChat.productId,
           chat: updatedMessages,
         });
       } else {
@@ -229,13 +454,6 @@ function ChatSeller() {
           alert("Продавец не может создать переписку самому себе");
           return;
         }
-
-        const newMessage = {
-          id: Date.now().toString(),
-          senderId: verifiedUser.id,
-          text: text,
-          createdAt: new Date().toISOString(),
-        };
 
         updatedMessages = [newMessage];
 
@@ -245,13 +463,10 @@ function ChatSeller() {
             verifiedUser.firstName ||
             verifiedUser.name ||
             "Покупатель",
-
           numberphone: verifiedUser.numberphone || "",
-
           userId: verifiedUser.id,
           mId: product.userId,
           productId: product.id,
-
           chat: updatedMessages,
         });
       }
@@ -262,7 +477,6 @@ function ChatSeller() {
           ? response.data.chat
           : updatedMessages,
       );
-
       setMessage("");
     } catch (error) {
       console.log("Ошибка отправки сообщения:", error);
@@ -272,19 +486,26 @@ function ChatSeller() {
     }
   };
 
-  // ВРЕМЯ СООБЩЕНИЯ
-  const formatTime = (value) => {
+  const formatDateTime = (value) => {
     if (!value) return "";
 
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) return "";
 
-    return date.toLocaleTimeString("ru-RU", {
+    return date.toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
     });
   };
+
+  const getUserName = (person, fallback) =>
+    person?.firstname || person?.firstName || person?.name || fallback;
+
+  const getAvatar = (person) => person?.avatar || "";
 
   if (loading) {
     return <div className="chatseller-page">Загрузка чата...</div>;
@@ -293,6 +514,15 @@ function ChatSeller() {
   if (!product || !user) {
     return <div className="chatseller-page">Не удалось загрузить чат</div>;
   }
+
+  const isSeller = String(user.id) === String(product.userId);
+
+  const counterpartName = getUserName(
+    counterpart,
+    isSeller ? "Покупатель" : "Продавец",
+  );
+
+  const counterpartAvatar = getAvatar(counterpart);
 
   return (
     <div className="chatseller-page">
@@ -305,9 +535,17 @@ function ChatSeller() {
           <i className="fa-solid fa-arrow-left"></i>
         </button>
 
+        <div className="chatseller-header-avatar">
+          {counterpartAvatar ? (
+            <img src={counterpartAvatar} alt={counterpartName} />
+          ) : (
+            <i className="fa-solid fa-user"></i>
+          )}
+        </div>
+
         <div className="chatseller-header-info">
-          <h1>Чат с продавцом</h1>
-          <p>Обсуждение товара</p>
+          <h1>{counterpartName}</h1>
+          <p>{isSeller ? "Покупатель" : "Продавец"}</p>
         </div>
       </header>
 
@@ -346,23 +584,126 @@ function ChatSeller() {
             {messages.length === 0 ? (
               <div className="chatseller-empty">
                 <i className="fa-regular fa-comments"></i>
-                <p>Напишите продавцу первое сообщение</p>
+                <p>Напишите первое сообщение</p>
               </div>
             ) : (
               messages.map((item, index) => {
                 const isMyMessage = String(item.senderId) === String(user.id);
 
+                const sender = isMyMessage ? user : counterpart;
+
+                const senderName = getUserName(
+                  sender,
+                  isMyMessage ? "Вы" : counterpartName,
+                );
+
+                const senderAvatar = getAvatar(sender);
+
                 return (
                   <div
-                    className={`chatseller-message ${
+                    className={`chatseller-message-row ${
                       isMyMessage
-                        ? "chatseller-message-user"
-                        : "chatseller-message-seller"
+                        ? "chatseller-message-row-user"
+                        : "chatseller-message-row-seller"
                     }`}
                     key={item.id || index}
                   >
-                    <p>{item.text}</p>
-                    <span>{formatTime(item.createdAt)}</span>
+                    <div className="chatseller-message-avatar">
+                      {senderAvatar ? (
+                        <img src={senderAvatar} alt={senderName} />
+                      ) : (
+                        <i className="fa-solid fa-user"></i>
+                      )}
+                    </div>
+
+                    <div
+                      className={`chatseller-message ${
+                        isMyMessage
+                          ? "chatseller-message-user"
+                          : "chatseller-message-seller"
+                      }`}
+                    >
+                      {String(editingId) === String(item.id) ? (
+                        <div className="chatseller-edit-form">
+                          <textarea
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            rows={3}
+                            autoFocus
+                          />
+
+                          <div className="chatseller-edit-actions">
+                            <button
+                              type="button"
+                              onClick={() => updateMessage(item.id)}
+                              disabled={
+                                !editText.trim() || messageActionLoading
+                              }
+                            >
+                              Сохранить
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={cancelEditMessage}
+                              disabled={messageActionLoading}
+                            >
+                              Отмена
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p
+                          className={
+                            item.deleted ? "chatseller-deleted-text" : ""
+                          }
+                        >
+                          {item.text}
+                          {item.edited && !item.deleted && (
+                            <span className="chatseller-edited-label">
+                              {" "}
+                              (изменено)
+                            </span>
+                          )}
+                        </p>
+                      )}
+
+                      <div className="chatseller-message-meta">
+                        <span>{formatDateTime(item.createdAt)}</span>
+
+                        {isMyMessage && (
+                          <span
+                            className={`chatseller-read-status ${
+                              item.read ? "is-read" : ""
+                            }`}
+                          >
+                            {item.read ? "Просмотрено" : "Не прочитано"}
+                          </span>
+                        )}
+
+                        {isMyMessage &&
+                          !item.deleted &&
+                          String(editingId) !== String(item.id) && (
+                            <span className="chatseller-message-actions">
+                              <button
+                                type="button"
+                                onClick={() => startEditMessage(item)}
+                                disabled={messageActionLoading}
+                              >
+                                Изменить
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => deleteMessage(item.id)}
+                                disabled={messageActionLoading}
+                              >
+                                Удалить
+                              </button>
+                            </span>
+                          )}
+                      </div>
+                    </div>
                   </div>
                 );
               })

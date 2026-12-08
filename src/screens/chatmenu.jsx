@@ -13,8 +13,9 @@ function Chatmenu() {
   const [search, setSearch] = useState("");
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
 
-  // ПОЛ СВОИХ ЧАТОВ
+  // ПОЛУЧЕНИЕ СВОИХ ЧАТОВ
   useEffect(() => {
     let active = true;
 
@@ -57,7 +58,6 @@ function Chatmenu() {
             String(chat.mId) === String(currentUser.id),
         );
 
-        // Формируем список чатов
         const preparedChats = myChats.map((chat) => {
           const isSeller = String(chat.mId) === String(currentUser.id);
 
@@ -80,7 +80,6 @@ function Chatmenu() {
 
           // Последнее сообщение
           const messages = Array.isArray(chat.chat) ? chat.chat : [];
-
           const lastMessage = messages[messages.length - 1];
 
           // Имя и фото собеседника
@@ -145,6 +144,65 @@ function Chatmenu() {
       active = false;
     };
   }, [navigate]);
+
+  // УДАЛЕНИЕ ЧАТА
+  const deleteChat = async (event, chatId) => {
+    event.stopPropagation();
+
+    const confirmed = window.confirm(
+      "Вы действительно хотите удалить эту переписку?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(chatId);
+
+      const uid = localStorage.getItem("uid")?.replaceAll('"', "");
+
+      if (!uid) {
+        navigate("/");
+        return;
+      }
+
+      const usersResponse = await axios.get(USERS_URL);
+
+      const currentUser = usersResponse.data.find(
+        (item) => String(item.uid).replaceAll('"', "") === String(uid),
+      );
+
+      if (!currentUser) {
+        alert("Пользователь не найден");
+        navigate("/");
+        return;
+      }
+
+      const chatResponse = await axios.get(`${CHATS_URL}/${chatId}`);
+      const chat = chatResponse.data;
+
+      const isParticipant =
+        String(chat.userId) === String(currentUser.id) ||
+        String(chat.mId) === String(currentUser.id);
+
+      if (!isParticipant) {
+        alert("У вас нет доступа к этой переписке");
+        return;
+      }
+
+      // Удаляем чат
+      await axios.delete(`${CHATS_URL}/${chatId}`);
+
+      // Убираем чат
+      setChats((prevChats) =>
+        prevChats.filter((item) => String(item.id) !== String(chatId)),
+      );
+    } catch (error) {
+      console.log("Ошибка удаления чата:", error);
+      alert("Не удалось удалить переписку");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   // ПОИСК
   const filteredChats = chats.filter((chat) => {
@@ -259,6 +317,21 @@ function Chatmenu() {
                     Товар: {chat.productName}
                   </span>
                 </div>
+
+                <button
+                  type="button"
+                  className="chatmenu-delete"
+                  title="Удалить чат"
+                  aria-label="Удалить чат"
+                  disabled={deletingId === chat.id}
+                  onClick={(event) => deleteChat(event, chat.id)}
+                >
+                  {deletingId === chat.id ? (
+                    <i className="fa-solid fa-spinner fa-spin"></i>
+                  ) : (
+                    <i className="fa-regular fa-trash-can"></i>
+                  )}
+                </button>
               </div>
             ))
           )}
