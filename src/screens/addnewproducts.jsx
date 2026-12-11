@@ -118,6 +118,7 @@ function AddNewProducts() {
         namecompany: currentBusiness.name,
 
         size: sizes,
+        status: "Новый",
         color: colors,
       };
 
@@ -149,7 +150,7 @@ function AddNewProducts() {
 
           <button
             className="seller-add-back"
-            onClick={() => navigate("/seller/products")}
+            onClick={() => navigate("/sellerproducts")}
           >
             <i className="fa-solid fa-arrow-left"></i>
             Назад

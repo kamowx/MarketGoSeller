@@ -18,14 +18,15 @@ function Sellerproducts() {
   const [editDiscount, setEditDiscount] = useState("0");
   const [loading, setLoading] = useState(true);
 
-  // Отзывы и рейтинг магазина
+  const [activeCategory, setActiveCategory] = useState("Все");
+  const [activeStatus, setActiveStatus] = useState("Все");
+
   const [business, setBusiness] = useState(null);
   const [showReviews, setShowReviews] = useState(false);
   const [currentSeller, setCurrentSeller] = useState(null);
   const [promoteDays, setPromoteDays] = useState("");
   const [promoteColor, setPromoteColor] = useState("#ff0000");
 
-  // Проверка окончания продвижения
   const checkPromotions = async (productsList) => {
     const now = new Date();
 
@@ -88,7 +89,6 @@ function Sellerproducts() {
 
       setProducts(activeProducts);
 
-      //  магазин продавца
       const businessResponse = await axios.get(BUSINESS_URL);
 
       const sellerBusiness = businessResponse.data.find(
@@ -98,7 +98,11 @@ function Sellerproducts() {
       setBusiness(sellerBusiness || null);
     } catch (error) {
       console.log("Ошибка получения товаров:", error);
-      alert("Не удалось загрузить товары");
+      console.log("Статус:", error.response?.status);
+      console.log("Ответ сервера:", error.response?.data);
+      console.log("URL:", error.config?.url);
+
+      alert("Ошибка загрузки: " + (error.response?.status || error.message));
     } finally {
       setLoading(false);
     }
@@ -199,6 +203,38 @@ function Sellerproducts() {
   };
 
   const promotePrice = Number(promoteDays || 0) * 100;
+
+  // Исправленная фильтрация категорий и статусов
+  const categories = [
+    "Все",
+    ...new Set(
+      products
+        .map((product) => String(product.category || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+
+  const statuses = [
+    "Все",
+    ...new Set(
+      products
+        .map((product) => String(product.status || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+
+  const filteredProducts = products.filter((product) => {
+    const productCategory = String(product.category || "").trim();
+    const productStatus = String(product.status || "").trim();
+
+    const categoryMatch =
+      activeCategory === "Все" || productCategory === activeCategory;
+
+    const statusMatch =
+      activeStatus === "Все" || productStatus === activeStatus;
+
+    return categoryMatch && statusMatch;
+  });
 
   const payForPromotion = async () => {
     if (!promateProduct) return;
@@ -331,7 +367,6 @@ function Sellerproducts() {
           </div>
         </div>
 
-        {/* Рейтинг и отзывы магазина */}
         <div className="seller-reviews-summary">
           <div>
             <span>Рейтинг вашего магазина</span>
@@ -364,17 +399,47 @@ function Sellerproducts() {
           </span>
         </div>
 
+        <div className="seller-products-filters">
+          {categories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              className={activeCategory === category ? "active" : ""}
+              onClick={() => setActiveCategory(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="seller-products-filters">
+          {statuses.map((status) => (
+            <button
+              key={status}
+              type="button"
+              className={activeStatus === status ? "active" : ""}
+              onClick={() => setActiveStatus(status)}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+
         {loading ? (
           <p>Загрузка товаров...</p>
         ) : (
           <div className="seller-products-grid">
-            {products.map((product) => (
+            {filteredProducts.map((product) => (
               <div className="seller-product-card" key={product.id}>
                 <div className="seller-product-image">
                   <img src={product.avatar} alt={product.name} />
                 </div>
 
                 <div className="seller-product-info">
+                  <span className="seller-product-category">
+                    {product.status}
+                  </span>
+                  <br />
                   <span className="seller-product-category">
                     {product.category}
                   </span>
@@ -383,7 +448,6 @@ function Sellerproducts() {
 
                   <small>{product.weight} кг</small>
 
-                  {/* Рейтинг магазина на товаре */}
                   <div className="seller-product-rating">
                     <i className="fa-solid fa-star"></i>
                     <strong>{businessRating}</strong>
@@ -479,6 +543,14 @@ function Sellerproducts() {
           </div>
         )}
 
+        {!loading && products.length > 0 && filteredProducts.length === 0 && (
+          <div className="seller-empty">
+            <i className="fa-solid fa-filter"></i>
+            <h3>Товары не найдены</h3>
+            <p>В этой категории или статусе пока нет товаров</p>
+          </div>
+        )}
+
         {!loading && products.length === 0 && (
           <div className="seller-empty">
             <i className="fa-solid fa-box-open"></i>
@@ -492,7 +564,6 @@ function Sellerproducts() {
         )}
       </main>
 
-      {/* Модальное окно редактирования */}
       {selectedProduct && (
         <div
           className="seller-modal-overlay"
@@ -561,7 +632,6 @@ function Sellerproducts() {
         </div>
       )}
 
-      {/* Модальное окно продвижения */}
       {promateProduct && (
         <div
           className="seller-modal-overlay"
@@ -629,7 +699,6 @@ function Sellerproducts() {
               </div>
 
               <div className="seller-promote-coming">
-                {/* ВЫБОР ЦВЕТА ПРОДВИЖЕНИЯ */}
                 <div className="seller-promote-color">
                   <label>Цвет продвижения</label>
 
@@ -683,7 +752,6 @@ function Sellerproducts() {
         </div>
       )}
 
-      {/* Модальное окно отзывов */}
       {showReviews && (
         <div
           className="seller-modal-overlay"

@@ -89,14 +89,6 @@ function ChatSeller() {
               isChatParticipant(chat, currentUser.id),
           );
 
-          if (sellerChats.length > 1) {
-            alert(
-              "У этого товара несколько переписок. Откройте нужный чат из списка сообщений.",
-            );
-            navigate(-1);
-            return;
-          }
-
           existingChat = sellerChats[0] || null;
 
           if (!existingChat) {

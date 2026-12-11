@@ -9191,3 +9191,57 @@
 .seller-profile-autoreply-button {
   margin-top: 10px;
 }
+.seller-products-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+
+.seller-products-filters button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 16px;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #222;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.seller-products-filters button:hover {
+  border-color: #e60023;
+  color: #e60023;
+}
+
+.seller-products-filters button.active {
+  background: #111;
+  color: #fff;
+  border-color: #111;
+}
+
+.seller-products-filters button span {
+  font-size: 11px;
+  padding: 3px 7px;
+  background: #eee;
+  color: #222;
+}
+
+.seller-products-filters button.active span {
+  background: #e60023;
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .seller-products-filters {
+    gap: 7px;
+  }
+
+  .seller-products-filters button {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+}
