@@ -19,7 +19,9 @@ function Sellerprofile() {
   const [showProfile, setShowProfile] = useState(false);
   const [showVip, setShowVip] = useState(false);
   const [showAutoReply, setShowAutoReply] = useState(false);
-  const [autoReplyText, setAutoReplyText] = useState("");
+
+  const [autoReplyRus, setAutoReplyRus] = useState("");
+  const [autoReplyEng, setAutoReplyEng] = useState("");
 
   const [editingBusiness, setEditingBusiness] = useState({
     name: "",
@@ -96,6 +98,8 @@ function Sellerprofile() {
               ...currentBusiness,
               vip: "",
               autoReply: "",
+              autoReplyRus: "",
+              autoReplyEng: "",
             },
           );
 
@@ -244,12 +248,26 @@ function Sellerprofile() {
       return;
     }
 
-    setAutoReplyText(business.autoReply || "");
+    const oldAutoReply = String(business.autoReply || "");
+
+    const oldIsRussian = /[а-яА-ЯёЁ]/.test(oldAutoReply);
+    const oldIsEnglish = /[a-zA-Z]/.test(oldAutoReply);
+
+    setAutoReplyRus(
+      business.autoReplyRus || (oldIsRussian ? oldAutoReply : ""),
+    );
+
+    setAutoReplyEng(
+      business.autoReplyEng ||
+        (oldIsEnglish && !oldIsRussian ? oldAutoReply : ""),
+    );
+
     setShowAutoReply(true);
   };
 
   const saveAutoReply = async (e) => {
     e.preventDefault();
+
     if (!business || saving) return;
 
     const active =
@@ -262,6 +280,7 @@ function Sellerprofile() {
 
     try {
       setSaving(true);
+
       const response = await axios.get(`${BUSINESS_URL}/${business.id}`);
       const freshBusiness = response.data;
       const vipDate = new Date(freshBusiness.vip);
@@ -277,23 +296,32 @@ function Sellerprofile() {
             ...freshBusiness,
             vip: "",
             autoReply: "",
+            autoReplyRus: "",
+            autoReplyEng: "",
           },
         );
 
         setBusiness(expiredResponse.data);
         setShowAutoReply(false);
+
         alert("VIP закончился. Автоответ удалён");
         return;
       }
 
+      const rusText = autoReplyRus.trim();
+      const engText = autoReplyEng.trim();
+
       const updated = await axios.put(`${BUSINESS_URL}/${freshBusiness.id}`, {
         ...freshBusiness,
-        autoReply: autoReplyText.trim(),
+        autoReply: rusText,
+        autoReplyRus: rusText,
+        autoReplyEng: engText,
       });
 
       setBusiness(updated.data);
       setShowAutoReply(false);
-      alert("Автоответ сохранён");
+
+      alert("Русский и английский автоответы сохранены!");
     } catch (error) {
       console.error("ОШИБКА СОХРАНЕНИЯ АВТООТВЕТА:", error);
       alert("Не удалось сохранить автоответ");
@@ -603,9 +631,9 @@ function Sellerprofile() {
                     className="seller-profile-vip-button seller-profile-autoreply-button"
                   >
                     <i className="fa-solid fa-comment-dots"></i>
-                    {business.autoReply
-                      ? "Изменить автоответ"
-                      : "Настроить автоответ"}
+                    {business.autoReplyRus || business.autoReplyEng
+                      ? "Изменить автоответы"
+                      : "Настроить автоответы"}
                   </button>
                 )}
               </>
@@ -718,50 +746,71 @@ function Sellerprofile() {
               </div>
               <h2>Автоответ магазина</h2>
               <p>
-                Покупатель автоматически получит этот текст при первом сообщении
-                в чате
+                Покупатель автоматически получит текст на своём языке при первом
+                сообщении в чате.
               </p>
             </div>
 
-            <label>Быстрые ответы</label>
+            <label>🇷🇺 Быстрый ответ на русском</label>
 
             <div className="seller-autoreply-quick-buttons">
               <button
                 type="button"
                 onClick={() =>
-                  setAutoReplyText(
+                  setAutoReplyRus(
                     "Здравствуйте! Спасибо за обращение в наш магазин. Мы скоро ответим вам.",
                   )
                 }
               >
-                🇷🇺 Русский
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setAutoReplyText(
-                    "Hello! Thank you for contacting our store. We will reply to you soon.",
-                  )
-                }
-              >
-                🇬🇧 English
+                🇷🇺 Вставить русский ответ
               </button>
             </div>
 
-            <label htmlFor="seller-auto-reply">Текст автоответа</label>
+            <label htmlFor="seller-auto-reply-rus">Русский автоответ</label>
+
             <textarea
-              id="seller-auto-reply"
+              id="seller-auto-reply-rus"
               className="seller-autoreply-textarea"
-              value={autoReplyText}
-              onChange={(e) => setAutoReplyText(e.target.value)}
-              placeholder="Введите текст автоответа"
-              rows={5}
+              value={autoReplyRus}
+              onChange={(e) => setAutoReplyRus(e.target.value)}
+              placeholder="Введите русский автоответ"
+              rows={4}
               maxLength={1000}
             />
 
             <span className="seller-autoreply-counter">
-              {autoReplyText.length}/1000
+              {autoReplyRus.length}/1000
+            </span>
+
+            <label>🇬🇧 Быстрый ответ на английском</label>
+
+            <div className="seller-autoreply-quick-buttons">
+              <button
+                type="button"
+                onClick={() =>
+                  setAutoReplyEng(
+                    "Hello! Thank you for contacting our store. We will reply to you soon.",
+                  )
+                }
+              >
+                🇬🇧 Insert English reply
+              </button>
+            </div>
+
+            <label htmlFor="seller-auto-reply-eng">English auto-reply</label>
+
+            <textarea
+              id="seller-auto-reply-eng"
+              className="seller-autoreply-textarea"
+              value={autoReplyEng}
+              onChange={(e) => setAutoReplyEng(e.target.value)}
+              placeholder="Enter English auto-reply"
+              rows={4}
+              maxLength={1000}
+            />
+
+            <span className="seller-autoreply-counter">
+              {autoReplyEng.length}/1000
             </span>
 
             <button
@@ -770,17 +819,22 @@ function Sellerprofile() {
               disabled={saving}
             >
               <i className="fa-solid fa-check"></i>
-              {saving ? "Сохранение..." : "Сохранить автоответ"}
+              {saving ? "Сохранение..." : "Сохранить оба автоответа"}
             </button>
 
-            {business?.autoReply && (
+            {(business?.autoReplyRus ||
+              business?.autoReplyEng ||
+              business?.autoReply) && (
               <button
                 type="button"
                 className="seller-autoreply-delete"
                 disabled={saving}
-                onClick={() => setAutoReplyText("")}
+                onClick={() => {
+                  setAutoReplyRus("");
+                  setAutoReplyEng("");
+                }}
               >
-                Очистить текст
+                Очистить оба текста
               </button>
             )}
           </form>
