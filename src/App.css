@@ -9245,3 +9245,22 @@
     font-size: 12px;
   }
 }
+.seller-autoreply-quick-buttons {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.seller-autoreply-quick-buttons button {
+  flex: 1;
+  padding: 12px;
+  border: 1px solid #ddd;
+  background: #fff;
+  color: #111;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.seller-autoreply-quick-buttons button:hover {
+  background: #f2f2f2;
+}
