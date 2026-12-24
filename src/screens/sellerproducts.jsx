@@ -204,7 +204,7 @@ function Sellerproducts() {
 
   const promotePrice = Number(promoteDays || 0) * 100;
 
-  // Исправленная фильтрация категорий и статусов
+  //  фильтрация категорий и статусов
   const categories = [
     "Все",
     ...new Set(
@@ -260,63 +260,115 @@ function Sellerproducts() {
 
     const startDate = new Date();
     const finishDate = new Date(startDate);
+
     finishDate.setDate(finishDate.getDate() + Number(promoteDays));
 
     const oldBalance = currentBalance;
     const newBalance = oldBalance - promotePrice;
 
+    let sellerUpdated = false;
+    let adminUpdated = false;
+
+    let sellerData = null;
+    let adminData = null;
+    let oldAdminBalance = 0;
+
     try {
+      const usersResponse = await axios.get(USERS_URL);
+
+      const admin = usersResponse.data.find(
+        (item) => String(item.role || "").toLowerCase() === "admin",
+      );
+
+      if (!admin) {
+        alert("Администратор не найден. Оплата отменена.");
+        return;
+      }
+
+      if (String(admin.id) === String(currentSeller.id)) {
+        alert("Ошибка получателя оплаты");
+        return;
+      }
+
+      oldAdminBalance = Number(admin.balance || 0);
+
+      // Сним деньги с продавца
       const userResponse = await axios.put(`${USERS_URL}/${currentSeller.id}`, {
         ...currentSeller,
         balance: newBalance,
       });
 
-      try {
-        const productResponse = await axios.put(
-          `${PRODUCTS_URL}/${promateProduct.id}`,
-          {
-            ...promateProduct,
-            promote: true,
-            promoteprice: promotePrice,
-            promotecolor: promoteColor,
-            promotestartdate: startDate.toISOString(),
-            promotefinishdate: finishDate.toISOString(),
-          },
-        );
+      sellerData = userResponse.data;
+      sellerUpdated = true;
 
-        setCurrentSeller(userResponse.data);
+      // Добавл деньги администратору
+      const adminResponse = await axios.put(`${USERS_URL}/${admin.id}`, {
+        ...admin,
+        balance: oldAdminBalance + promotePrice,
+      });
 
-        setProducts((prev) =>
-          prev.map((product) =>
-            String(product.id) === String(promateProduct.id)
-              ? productResponse.data
-              : product,
-          ),
-        );
+      adminData = adminResponse.data;
+      adminUpdated = true;
 
-        setPromateProduct(null);
-        setPromoteDays("");
-        setPromoteColor("#ff0000");
+      // Вклю продвижение товара
+      const productResponse = await axios.put(
+        `${PRODUCTS_URL}/${promateProduct.id}`,
+        {
+          ...promateProduct,
+          promote: true,
+          promoteprice: promotePrice,
+          promotecolor: promoteColor,
+          promotestartdate: startDate.toISOString(),
+          promotefinishdate: finishDate.toISOString(),
+        },
+      );
 
-        alert("Товар успешно продвигается!");
-      } catch (productError) {
-        const rollbackResponse = await axios.put(
-          `${USERS_URL}/${currentSeller.id}`,
-          {
-            ...userResponse.data,
-            balance: oldBalance,
-          },
-        );
+      setCurrentSeller(userResponse.data);
 
-        setCurrentSeller(rollbackResponse.data);
-        throw productError;
-      }
+      setProducts((prev) =>
+        prev.map((product) =>
+          String(product.id) === String(promateProduct.id)
+            ? productResponse.data
+            : product,
+        ),
+      );
+
+      setPromateProduct(null);
+      setPromoteDays("");
+      setPromoteColor("#ff0000");
+
+      alert("Товар успешно продвигается!");
     } catch (error) {
       console.log("Ошибка оплаты продвижения:", error);
-      alert("Не удалось оплатить продвижение. Деньги не должны быть списаны.");
+
+      try {
+        if (adminUpdated && adminData) {
+          await axios.put(`${USERS_URL}/${adminData.id}`, {
+            ...adminData,
+            balance: oldAdminBalance,
+          });
+        }
+
+        if (sellerUpdated && sellerData) {
+          const rollbackResponse = await axios.put(
+            `${USERS_URL}/${sellerData.id}`,
+            {
+              ...sellerData,
+              balance: oldBalance,
+            },
+          );
+
+          setCurrentSeller(rollbackResponse.data);
+        }
+
+        alert("Не удалось оплатить продвижение. Изменения баланса отменены.");
+      } catch (rollbackError) {
+        console.log("Ошибка возврата денег:", rollbackError);
+
+        alert("Ошибка оплаты и автоматического возврата. Проверьте балансы.");
+      }
     }
   };
-
   return (
     <div className="seller-page">
       <SellerBottomnav />
