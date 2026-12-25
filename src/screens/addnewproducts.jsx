@@ -15,6 +15,7 @@ function AddNewProducts() {
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [weight, setWeight] = useState("");
+  const [quantity, setQuantity] = useState("");
   const [image, setImage] = useState("");
   const [sizes, setSizes] = useState([]);
   const [colors, setColors] = useState([]);
@@ -50,6 +51,7 @@ function AddNewProducts() {
       !category ||
       !price ||
       !weight ||
+      !quantity ||
       !image.trim()
     ) {
       alert("Заполните все основные поля товара");
@@ -63,6 +65,11 @@ function AddNewProducts() {
 
     if (Number(weight) <= 0) {
       alert("Введите правильный вес товара");
+      return;
+    }
+
+    if (!Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
+      alert("Введите правильное количество товара");
       return;
     }
 
@@ -113,6 +120,7 @@ function AddNewProducts() {
         category: category,
         price: Number(price),
         weight: Number(weight),
+        quantity: Number(quantity),
 
         adrescompany: currentBusiness.adrescompany,
         namecompany: currentBusiness.name,
@@ -336,8 +344,8 @@ function AddNewProducts() {
             <div className="seller-add-section-title">
               <span>05</span>
               <div>
-                <h2>Стоимость и вес товара</h2>
-                <p>Укажите цену и вес одной штуки товара</p>
+                <h2>Стоимость, вес и количество товара</h2>
+                <p>Укажите цену, вес и количество штук</p>
               </div>
             </div>
 
@@ -367,6 +375,21 @@ function AddNewProducts() {
                   onChange={(e) => setWeight(e.target.value)}
                 />
                 <span>кг</span>
+              </div>
+            </div>
+
+            <div className="seller-add-field">
+              <label>Количество товара (шт)</label>
+              <div className="seller-add-price">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="Например, 100"
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                />
+                <span>шт</span>
               </div>
             </div>
           </div>

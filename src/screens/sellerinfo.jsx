@@ -244,6 +244,7 @@ function Sellerinfo() {
                 <option value="">Выберите город</option>
                 <option value="Бишкек">Бишкек</option>
                 <option value="Ош">Ош</option>
+                <option value="Манас">Манас</option>
               </select>
             </div>
             <br />

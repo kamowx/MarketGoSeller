@@ -16,6 +16,7 @@ function Sellerproducts() {
   const [editName, setEditName] = useState("");
   const [editPrice, setEditPrice] = useState("");
   const [editDiscount, setEditDiscount] = useState("0");
+  const [editQuantity, setEditQuantity] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [activeCategory, setActiveCategory] = useState("Все");
@@ -118,6 +119,7 @@ function Sellerproducts() {
 
     setEditPrice(product.originalPrice ?? product.price);
     setEditDiscount(product.discount ?? "0");
+    setEditQuantity(product.quantity ?? 0);
   };
 
   const saveEdit = async () => {
@@ -138,6 +140,15 @@ function Sellerproducts() {
       return;
     }
 
+    if (
+      editQuantity === "" ||
+      !Number.isInteger(Number(editQuantity)) ||
+      Number(editQuantity) < 0
+    ) {
+      alert("Введите правильное количество товара");
+      return;
+    }
+
     try {
       const originalPrice = Number(editPrice);
 
@@ -151,6 +162,7 @@ function Sellerproducts() {
           originalPrice: originalPrice,
           discount: discount,
           price: Number(newPrice.toFixed(2)),
+          quantity: Number(editQuantity),
         },
       );
 
@@ -659,6 +671,16 @@ function Sellerproducts() {
                 value={editDiscount}
                 onChange={(e) => setEditDiscount(e.target.value)}
                 placeholder="Например: 20"
+              />
+
+              <label>Количество товара (шт)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={editQuantity}
+                onChange={(e) => setEditQuantity(e.target.value)}
+                placeholder="Например: 100"
               />
 
               <div className="seller-discount-preview">
