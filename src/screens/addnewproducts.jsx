@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import SellerBottomnav from "../components/SellerBottomnav";
@@ -20,6 +20,62 @@ function AddNewProducts() {
   const [sizes, setSizes] = useState([]);
   const [colors, setColors] = useState([]);
   const [saving, setSaving] = useState(false);
+
+  const [business, setBusiness] = useState(null);
+  const [branches, setBranches] = useState([]);
+  const [selectedBranch, setSelectedBranch] = useState("main");
+  const [loadingBranches, setLoadingBranches] = useState(true);
+
+  useEffect(() => {
+    const getBranches = async () => {
+      try {
+        const uid = localStorage.getItem("uid");
+
+        if (!uid) {
+          navigate("/sellersignin");
+          return;
+        }
+
+        const usersResponse = await axios.get(USERS_URL);
+
+        const currentUser = usersResponse.data.find(
+          (item) => String(item.uid) === String(uid),
+        );
+
+        if (!currentUser || currentUser.role !== "seller") {
+          navigate("/sellersignin");
+          return;
+        }
+
+        const businessResponse = await axios.get(BUSINESS_URL);
+
+        const currentBusiness = businessResponse.data.find(
+          (item) => String(item.userId) === String(currentUser.id),
+        );
+
+        if (!currentBusiness) {
+          alert("Магазин не найден");
+          return;
+        }
+
+        setBusiness(currentBusiness);
+
+        const businessBranches = Array.isArray(currentBusiness.fillial)
+          ? currentBusiness.fillial
+          : currentBusiness.fillial
+            ? [currentBusiness.fillial]
+            : [];
+
+        setBranches(businessBranches);
+      } catch (error) {
+        console.log("Ошибка получения филиалов:", error);
+      } finally {
+        setLoadingBranches(false);
+      }
+    };
+
+    getBranches();
+  }, []);
 
   const toggleSize = (size) => {
     if (sizes.includes(size)) {
@@ -83,6 +139,11 @@ function AddNewProducts() {
       return;
     }
 
+    if (!selectedBranch) {
+      alert("Выберите магазин или филиал");
+      return;
+    }
+
     try {
       setSaving(true);
 
@@ -109,6 +170,20 @@ function AddNewProducts() {
         return;
       }
 
+      const currentBranches = Array.isArray(currentBusiness.fillial)
+        ? currentBusiness.fillial
+        : currentBusiness.fillial
+          ? [currentBusiness.fillial]
+          : [];
+
+      if (
+        selectedBranch !== "main" &&
+        !currentBranches.includes(selectedBranch)
+      ) {
+        alert("Выбранный филиал не найден");
+        return;
+      }
+
       const newProduct = {
         userId: currentUser.id,
         createdAt: new Date().toISOString(),
@@ -128,6 +203,10 @@ function AddNewProducts() {
         size: sizes,
         status: "Новый",
         color: colors,
+
+        businessId: currentBusiness.id,
+        fillial: selectedBranch === "main" ? currentUser.city : selectedBranch,
+        fillialType: selectedBranch === "main" ? "main" : "branch",
       };
 
       const response = await axios.post(PRODUCTS_URL, newProduct);
@@ -138,6 +217,7 @@ function AddNewProducts() {
       }
     } catch (error) {
       console.error("ОШИБКА СОХРАНЕНИЯ ТОВАРА:", error);
+
       alert("Не удалось сохранить товар");
     } finally {
       setSaving(false);
@@ -331,7 +411,9 @@ function AddNewProducts() {
                     className="seller-add-color-circle"
                     style={{ background: color.code }}
                   ></span>
+
                   {color.name}
+
                   {colors.includes(color.name) && (
                     <i className="fa-solid fa-check"></i>
                   )}
@@ -394,9 +476,77 @@ function AddNewProducts() {
             </div>
           </div>
 
+          <div className="seller-add-section">
+            <div className="seller-add-section-title">
+              <span>06</span>
+              <div>
+                <h2>Магазин или филиал</h2>
+                <p>Выберите, где будет находиться товар</p>
+              </div>
+            </div>
+
+            <div className="seller-add-field">
+              <label>Выберите место товара</label>
+
+              <select
+                className="seller-add-branch-select"
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                disabled={loadingBranches || !business}
+              >
+                <option value="main">
+                  Главный магазин
+                  {business?.adrescompany ? ` — ${business.adrescompany}` : ""}
+                </option>
+
+                {branches.map((city, index) => (
+                  <option key={`${city}-${index}`} value={city}>
+                    Филиал — {city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="seller-add-branch-info">
+              <i
+                className={
+                  selectedBranch === "main"
+                    ? "fa-solid fa-store"
+                    : "fa-solid fa-location-dot"
+                }
+              ></i>
+
+              <div>
+                <strong>
+                  {selectedBranch === "main"
+                    ? "Главный магазин"
+                    : `Филиал ${selectedBranch}`}
+                </strong>
+
+                <p>
+                  {selectedBranch === "main"
+                    ? business?.adrescompany || "Основной магазин"
+                    : `Товар будет закреплён за филиалом в городе ${selectedBranch}`}
+                </p>
+              </div>
+            </div>
+
+            {branches.length === 0 && !loadingBranches && (
+              <p className="seller-add-no-branches">
+                У вас пока нет филиалов. Вы можете добавить их в разделе «Мои
+                товары».
+              </p>
+            )}
+          </div>
+
           <div className="seller-add-submit">
-            <button type="button" onClick={saveProduct} disabled={saving}>
+            <button
+              type="button"
+              onClick={saveProduct}
+              disabled={saving || loadingBranches || !business}
+            >
               <i className="fa-solid fa-check"></i>
+
               {saving ? "Сохранение..." : "Сохранить товар"}
             </button>
 

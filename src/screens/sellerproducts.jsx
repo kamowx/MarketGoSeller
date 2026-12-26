@@ -28,6 +28,56 @@ function Sellerproducts() {
   const [promoteDays, setPromoteDays] = useState("");
   const [promoteColor, setPromoteColor] = useState("#ff0000");
 
+  const [showBranches, setShowBranches] = useState(false);
+  const [branchCity, setBranchCity] = useState("");
+  const [savingBranch, setSavingBranch] = useState(false);
+
+  const cities = ["Бишкек", "Ош", "Манас"];
+
+  const branches = Array.isArray(business?.fillial)
+    ? business.fillial
+    : business?.fillial
+      ? [business.fillial]
+      : [];
+
+  const addBranch = async () => {
+    if (!branchCity) {
+      alert("Выберите город филиала");
+      return;
+    }
+
+    if (!business) {
+      alert("Магазин не найден");
+      return;
+    }
+
+    if (branches.includes(branchCity)) {
+      alert("Филиал в этом городе уже существует");
+      return;
+    }
+
+    if (savingBranch) return;
+
+    try {
+      setSavingBranch(true);
+
+      const response = await axios.put(`${BUSINESS_URL}/${business.id}`, {
+        ...business,
+        fillial: [...branches, branchCity],
+      });
+
+      setBusiness(response.data);
+      setBranchCity("");
+
+      alert("Филиал успешно добавлен");
+    } catch (error) {
+      console.log("Ошибка добавления филиала:", error);
+      alert("Не удалось добавить филиал");
+    } finally {
+      setSavingBranch(false);
+    }
+  };
+
   const checkPromotions = async (productsList) => {
     const now = new Date();
 
@@ -116,7 +166,6 @@ function Sellerproducts() {
   const openEdit = (product) => {
     setSelectedProduct(product);
     setEditName(product.name);
-
     setEditPrice(product.originalPrice ?? product.price);
     setEditDiscount(product.discount ?? "0");
     setEditQuantity(product.quantity ?? 0);
@@ -216,7 +265,6 @@ function Sellerproducts() {
 
   const promotePrice = Number(promoteDays || 0) * 100;
 
-  //  фильтрация категорий и статусов
   const categories = [
     "Все",
     ...new Set(
@@ -237,6 +285,7 @@ function Sellerproducts() {
 
   const filteredProducts = products.filter((product) => {
     const productCategory = String(product.category || "").trim();
+
     const productStatus = String(product.status || "").trim();
 
     const categoryMatch =
@@ -304,7 +353,6 @@ function Sellerproducts() {
 
       oldAdminBalance = Number(admin.balance || 0);
 
-      // Сним деньги с продавца
       const userResponse = await axios.put(`${USERS_URL}/${currentSeller.id}`, {
         ...currentSeller,
         balance: newBalance,
@@ -313,7 +361,6 @@ function Sellerproducts() {
       sellerData = userResponse.data;
       sellerUpdated = true;
 
-      // Добавл деньги администратору
       const adminResponse = await axios.put(`${USERS_URL}/${admin.id}`, {
         ...admin,
         balance: oldAdminBalance + promotePrice,
@@ -322,7 +369,6 @@ function Sellerproducts() {
       adminData = adminResponse.data;
       adminUpdated = true;
 
-      // Вклю продвижение товара
       const productResponse = await axios.put(
         `${PRODUCTS_URL}/${promateProduct.id}`,
         {
@@ -381,6 +427,7 @@ function Sellerproducts() {
       }
     }
   };
+
   return (
     <div className="seller-page">
       <SellerBottomnav />
@@ -389,14 +436,27 @@ function Sellerproducts() {
         <div className="seller-header">
           <div>
             <span className="seller-header-small">КАБИНЕТ ПРОДАВЦА</span>
+
             <h1>Мои товары</h1>
+
             <p>Управляйте товарами своего магазина</p>
           </div>
 
-          <Link to="/addnewproducts" className="seller-add-button">
-            <i className="fa-solid fa-plus"></i>
-            Добавить товар
-          </Link>
+          <div className="seller-header-actions">
+            <button
+              type="button"
+              className="seller-branches-button"
+              onClick={() => setShowBranches(true)}
+            >
+              <i className="fa-solid fa-store"></i>
+              Филиалы ({branches.length})
+            </button>
+
+            <Link to="/addnewproducts" className="seller-add-button">
+              <i className="fa-solid fa-plus"></i>
+              Добавить товар
+            </Link>
+          </div>
         </div>
 
         <div className="seller-statistics">
@@ -404,6 +464,7 @@ function Sellerproducts() {
             <div className="seller-stat-icon">
               <i className="fa-solid fa-box"></i>
             </div>
+
             <div>
               <span>Всего товаров</span>
               <h3>{products.length}</h3>
@@ -414,6 +475,7 @@ function Sellerproducts() {
             <div className="seller-stat-icon">
               <i className="fa-solid fa-circle-check"></i>
             </div>
+
             <div>
               <span>Активные товары</span>
               <h3>{products.length}</h3>
@@ -424,6 +486,7 @@ function Sellerproducts() {
             <div className="seller-stat-icon">
               <i className="fa-solid fa-cart-shopping"></i>
             </div>
+
             <div>
               <span>Новые заказы</span>
               <h3>0</h3>
@@ -503,7 +566,9 @@ function Sellerproducts() {
                   <span className="seller-product-category">
                     {product.status}
                   </span>
+
                   <br />
+
                   <span className="seller-product-category">
                     {product.category}
                   </span>
@@ -620,6 +685,7 @@ function Sellerproducts() {
             <i className="fa-solid fa-box-open"></i>
             <h3>Пока нет товаров</h3>
             <p>Добавьте первый товар в свой магазин</p>
+
             <Link to="/addnewproducts" className="seller-add-button">
               <i className="fa-solid fa-plus"></i>
               Добавить товар
@@ -685,6 +751,7 @@ function Sellerproducts() {
 
               <div className="seller-discount-preview">
                 <span>Цена после скидки:</span>
+
                 <strong>
                   {editPrice && Number(editPrice) > 0
                     ? (
@@ -736,6 +803,7 @@ function Sellerproducts() {
                 <div>
                   <span>ВАШ ТОВАР</span>
                   <h3>{promateProduct.name}</h3>
+
                   <strong>
                     {Number(promateProduct.price).toLocaleString("ru-RU")} сом
                   </strong>
@@ -744,8 +812,10 @@ function Sellerproducts() {
 
               <div className="seller-promote-info">
                 <i className="fa-solid fa-bullhorn"></i>
+
                 <div>
                   <h3>Больше внимания вашему товару</h3>
+
                   <p>
                     Продвижение поможет вашему товару выделиться среди остальных
                     и привлечь больше покупателей.
@@ -805,6 +875,7 @@ function Sellerproducts() {
 
                 <div className="seller-promote-balance">
                   <span>Ваш баланс</span>
+
                   <strong>
                     {Number(currentSeller?.balance || 0).toLocaleString(
                       "ru-RU",
@@ -900,6 +971,104 @@ function Sellerproducts() {
                   <p>Отзывы покупателей появятся здесь</p>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBranches && (
+        <div
+          className="seller-modal-overlay"
+          onClick={() => setShowBranches(false)}
+        >
+          <div
+            className="seller-modal seller-branches-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="seller-modal-header">
+              <div>
+                <span>УПРАВЛЕНИЕ МАГАЗИНОМ</span>
+                <h2>Филиалы магазина</h2>
+              </div>
+
+              <button
+                className="seller-modal-close"
+                onClick={() => setShowBranches(false)}
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <div className="seller-modal-body">
+              <div className="seller-branches-info">
+                <i className="fa-solid fa-store"></i>
+
+                <div>
+                  <h3>{business?.name || "Мой магазин"}</h3>
+                  <p>Всего филиалов: {branches.length}</p>
+                </div>
+              </div>
+
+              <label>Выберите город филиала</label>
+
+              <select
+                className="seller-branches-select"
+                value={branchCity}
+                onChange={(e) => setBranchCity(e.target.value)}
+              >
+                <option value="">Выберите город</option>
+
+                {[...new Set(cities)].map((city) => (
+                  <option
+                    key={city}
+                    value={city}
+                    disabled={branches.includes(city)}
+                  >
+                    {city}
+                    {branches.includes(city) ? " — уже добавлен" : ""}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                className="seller-branch-add-button"
+                onClick={addBranch}
+                disabled={savingBranch || !branchCity || !business}
+              >
+                <i className="fa-solid fa-plus"></i>
+
+                {savingBranch ? "Добавление..." : "Добавить филиал"}
+              </button>
+
+              <div className="seller-branches-list">
+                <h3>Мои филиалы ({branches.length})</h3>
+
+                {branches.length > 0 ? (
+                  branches.map((city, index) => (
+                    <div
+                      className="seller-branch-item"
+                      key={`${city}-${index}`}
+                    >
+                      <div className="seller-branch-icon">
+                        <i className="fa-solid fa-location-dot"></i>
+                      </div>
+
+                      <div>
+                        <strong>{city}</strong>
+                        <span>Филиал магазина</span>
+                      </div>
+
+                      <i className="fa-solid fa-circle-check seller-branch-check"></i>
+                    </div>
+                  ))
+                ) : (
+                  <div className="seller-branches-empty">
+                    <i className="fa-solid fa-store-slash"></i>
+                    <h3>Пока нет филиалов</h3>
+                    <p>Выберите город и добавьте свой первый филиал</p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>
