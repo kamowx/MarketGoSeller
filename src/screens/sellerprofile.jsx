@@ -7,6 +7,7 @@ const USERS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/users";
 const BUSINESS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/buisness";
 
 const VIP_PRICE = 200;
+const PRO_PRICE = 200;
 const VIP_DAYS = 30;
 
 function Sellerprofile() {
@@ -18,10 +19,9 @@ function Sellerprofile() {
   const [showBusiness, setShowBusiness] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showVip, setShowVip] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState("vip");
   const [showAutoReply, setShowAutoReply] = useState(false);
-
-  const [autoReplyRus, setAutoReplyRus] = useState("");
-  const [autoReplyEng, setAutoReplyEng] = useState("");
+  const [autoReplyText, setAutoReplyText] = useState("");
 
   const [editingBusiness, setEditingBusiness] = useState({
     name: "",
@@ -85,6 +85,7 @@ function Sellerprofile() {
         (item) => String(item.userId) === String(currentUser.id),
       );
 
+      // Проверяем окончание VIP
       if (currentBusiness?.vip) {
         const vipDate = new Date(currentBusiness.vip);
 
@@ -97,9 +98,8 @@ function Sellerprofile() {
             {
               ...currentBusiness,
               vip: "",
+              subscriptionType: "",
               autoReply: "",
-              autoReplyRus: "",
-              autoReplyEng: "",
             },
           );
 
@@ -118,6 +118,7 @@ function Sellerprofile() {
     getSellerData();
   }, []);
 
+  // ОТКРЫТИЕ РЕДАКТИРОВАНИЯ МАГАЗИНА
   const openBusiness = () => {
     if (!business) {
       alert("Информация о магазине не найдена");
@@ -133,6 +134,7 @@ function Sellerprofile() {
     setShowBusiness(true);
   };
 
+  // СОХРАНЕНИЕ МАГАЗИНА
   const updateBusiness = async (e) => {
     e.preventDefault();
 
@@ -168,6 +170,7 @@ function Sellerprofile() {
     }
   };
 
+  // ОТКРЫТИЕ ЛИЧНЫХ ДАННЫХ
   const openProfile = () => {
     if (!user) return;
 
@@ -181,6 +184,7 @@ function Sellerprofile() {
     setShowProfile(true);
   };
 
+  // СОХРАНЕНИЕ ЛИЧНЫХ ДАННЫХ
   const updateProfile = async (e) => {
     e.preventDefault();
 
@@ -207,6 +211,7 @@ function Sellerprofile() {
     }
   };
 
+  // ЗАЯВКА НА СНЯТИЕ БЛОКИРОВКИ
   const sendUnblockRequest = async () => {
     if (!business || saving) return;
 
@@ -237,42 +242,28 @@ function Sellerprofile() {
     }
   };
 
+  // ОТКРЫТИЕ НАСТРОЙКИ АВТООТВЕТА
   const openAutoReply = () => {
     if (!business) return;
 
     const active =
       business.vip && new Date(business.vip).getTime() > Date.now();
-
     if (!active) {
       alert("Для автоответа необходимо активировать VIP");
       return;
     }
 
-    const oldAutoReply = String(business.autoReply || "");
-
-    const oldIsRussian = /[а-яА-ЯёЁ]/.test(oldAutoReply);
-    const oldIsEnglish = /[a-zA-Z]/.test(oldAutoReply);
-
-    setAutoReplyRus(
-      business.autoReplyRus || (oldIsRussian ? oldAutoReply : ""),
-    );
-
-    setAutoReplyEng(
-      business.autoReplyEng ||
-        (oldIsEnglish && !oldIsRussian ? oldAutoReply : ""),
-    );
-
+    setAutoReplyText(business.autoReply || "");
     setShowAutoReply(true);
   };
 
+  // СОХРАНЕНИЕ АВТООТВЕТА В BUSINESS
   const saveAutoReply = async (e) => {
     e.preventDefault();
-
     if (!business || saving) return;
 
     const active =
       business.vip && new Date(business.vip).getTime() > Date.now();
-
     if (!active) {
       alert("Срок VIP закончился. Автоответ недоступен");
       return;
@@ -280,7 +271,6 @@ function Sellerprofile() {
 
     try {
       setSaving(true);
-
       const response = await axios.get(`${BUSINESS_URL}/${business.id}`);
       const freshBusiness = response.data;
       const vipDate = new Date(freshBusiness.vip);
@@ -295,33 +285,24 @@ function Sellerprofile() {
           {
             ...freshBusiness,
             vip: "",
+            subscriptionType: "",
             autoReply: "",
-            autoReplyRus: "",
-            autoReplyEng: "",
           },
         );
-
         setBusiness(expiredResponse.data);
         setShowAutoReply(false);
-
         alert("VIP закончился. Автоответ удалён");
         return;
       }
 
-      const rusText = autoReplyRus.trim();
-      const engText = autoReplyEng.trim();
-
       const updated = await axios.put(`${BUSINESS_URL}/${freshBusiness.id}`, {
         ...freshBusiness,
-        autoReply: rusText,
-        autoReplyRus: rusText,
-        autoReplyEng: engText,
+        autoReply: autoReplyText.trim(),
       });
 
       setBusiness(updated.data);
       setShowAutoReply(false);
-
-      alert("Русский и английский автоответы сохранены!");
+      alert("Автоответ сохранён");
     } catch (error) {
       console.error("ОШИБКА СОХРАНЕНИЯ АВТООТВЕТА:", error);
       alert("Не удалось сохранить автоответ");
@@ -330,8 +311,13 @@ function Sellerprofile() {
     }
   };
 
+  // ПОКУПКА VIP
   const buyVip = async () => {
     if (!user || !business || saving) return;
+
+    const selectedPrice = selectedPlan === "pro" ? PRO_PRICE : VIP_PRICE;
+    const selectedLimit = selectedPlan === "pro" ? 20 : 40;
+    const selectedName = selectedPlan === "pro" ? "PRO" : "VIP PRO";
 
     try {
       setSaving(true);
@@ -369,7 +355,7 @@ function Sellerprofile() {
 
       const sellerBalance = Number(freshUser.balance || 0);
 
-      if (sellerBalance < VIP_PRICE) {
+      if (sellerBalance < selectedPrice) {
         alert("Недостаточно средств на балансе");
         return;
       }
@@ -398,15 +384,17 @@ function Sellerprofile() {
       const vipEndDate = new Date(vipStartDate);
       vipEndDate.setDate(vipEndDate.getDate() + VIP_DAYS);
 
+      // Списываем деньги с продавца
       const sellerResponse = await axios.put(`${USERS_URL}/${freshUser.id}`, {
         ...freshUser,
-        balance: sellerBalance - VIP_PRICE,
+        balance: sellerBalance - selectedPrice,
       });
 
+      // Начис деньги админ
       try {
         await axios.put(`${USERS_URL}/${admin.id}`, {
           ...admin,
-          balance: adminBalance + VIP_PRICE,
+          balance: adminBalance + selectedPrice,
         });
       } catch (adminError) {
         await axios.put(`${USERS_URL}/${freshUser.id}`, {
@@ -417,12 +405,14 @@ function Sellerprofile() {
         throw adminError;
       }
 
+      // Сохра дату окончания VIP
       try {
         const businessUpdate = await axios.put(
           `${BUSINESS_URL}/${freshBusiness.id}`,
           {
             ...freshBusiness,
             vip: vipEndDate.toISOString(),
+            subscriptionType: selectedPlan,
           },
         );
 
@@ -430,8 +420,11 @@ function Sellerprofile() {
         setUser(sellerResponse.data);
         setShowVip(false);
 
-        alert("VIP успешно куплен на 30 дней!");
+        alert(
+          `${selectedName} успешно куплен на 30 дней! Доступно товаров: ${selectedLimit}`,
+        );
       } catch (vipError) {
+        // Возвра деньги
         await axios.put(`${USERS_URL}/${freshUser.id}`, {
           ...sellerResponse.data,
           balance: sellerBalance,
@@ -452,6 +445,7 @@ function Sellerprofile() {
     }
   };
 
+  // ФОРМАТ ДАТЫ VIP
   const formatVipDate = (value) => {
     if (!value) return "";
 
@@ -557,16 +551,17 @@ function Sellerprofile() {
             </div>
 
             <div className="seller-profile-info-item seller-profile-full">
-              <span>VIP</span>
+              <span>Подписка</span>
               <h3>
                 {vipActive
-                  ? `Активен до ${formatVipDate(business.vip)}`
+                  ? `${business?.subscriptionType === "pro" ? "PRO" : "VIP PRO"} до ${formatVipDate(business.vip)} · ${business?.subscriptionType === "pro" ? 20 : 40} товаров`
                   : "Не активен"}
               </h3>
             </div>
           </div>
         </div>
 
+        {/* VIP И ЗАЯВКА НА СНЯТИЕ БЛОКИРОВКИ */}
         {business && (
           <div className="seller-profile-vip">
             {businessBlocked ? (
@@ -604,13 +599,13 @@ function Sellerprofile() {
               <>
                 <div>
                   <h3>
-                    <i className="fa-solid fa-crown"></i> MarketGo VIP
+                    <i className="fa-solid fa-crown"></i> MarketGo PRO / VIP PRO
                   </h3>
 
                   <p>
                     {vipActive
-                      ? `VIP действует до ${formatVipDate(business.vip)}`
-                      : "Продвигайте свой магазин с VIP на 30 дней."}
+                      ? `${business?.subscriptionType === "pro" ? "PRO" : "VIP PRO"} действует до ${formatVipDate(business.vip)}`
+                      : "Выберите подписку для магазина на 30 дней."}
                   </p>
 
                   <strong>200 сом / 30 дней</strong>
@@ -621,7 +616,7 @@ function Sellerprofile() {
                   className="seller-profile-vip-button"
                 >
                   <i className="fa-solid fa-crown"></i>
-                  {vipActive ? "Продлить VIP" : "Купить VIP"}
+                  {vipActive ? "Продлить подписку" : "Купить подписку"}
                 </button>
 
                 {vipActive && (
@@ -631,9 +626,9 @@ function Sellerprofile() {
                     className="seller-profile-vip-button seller-profile-autoreply-button"
                   >
                     <i className="fa-solid fa-comment-dots"></i>
-                    {business.autoReplyRus || business.autoReplyEng
-                      ? "Изменить автоответы"
-                      : "Настроить автоответы"}
+                    {business.autoReply
+                      ? "Изменить автоответ"
+                      : "Настроить автоответ"}
                   </button>
                 )}
               </>
@@ -721,6 +716,7 @@ function Sellerprofile() {
         </div>
       </div>
 
+      {/* НАСТРОЙКА VIP-АВТООТВЕТА */}
       {showAutoReply && (
         <div
           className="seller-business-modal-overlay"
@@ -746,71 +742,23 @@ function Sellerprofile() {
               </div>
               <h2>Автоответ магазина</h2>
               <p>
-                Покупатель автоматически получит текст на своём языке при первом
-                сообщении в чате.
+                Покупатель автоматически получит этот текст при первом сообщении
+                в чате
               </p>
             </div>
 
-            <label>🇷🇺 Быстрый ответ на русском</label>
-
-            <div className="seller-autoreply-quick-buttons">
-              <button
-                type="button"
-                onClick={() =>
-                  setAutoReplyRus(
-                    "Здравствуйте! Спасибо за обращение в наш магазин. Мы скоро ответим вам.",
-                  )
-                }
-              >
-                🇷🇺 Вставить русский ответ
-              </button>
-            </div>
-
-            <label htmlFor="seller-auto-reply-rus">Русский автоответ</label>
-
+            <label htmlFor="seller-auto-reply">Текст автоответа</label>
             <textarea
-              id="seller-auto-reply-rus"
+              id="seller-auto-reply"
               className="seller-autoreply-textarea"
-              value={autoReplyRus}
-              onChange={(e) => setAutoReplyRus(e.target.value)}
-              placeholder="Введите русский автоответ"
-              rows={4}
+              value={autoReplyText}
+              onChange={(e) => setAutoReplyText(e.target.value)}
+              placeholder="Здравствуйте! Спасибо за интерес к нашему магазину. Скоро мы вам ответим."
+              rows={5}
               maxLength={1000}
             />
-
             <span className="seller-autoreply-counter">
-              {autoReplyRus.length}/1000
-            </span>
-
-            <label>🇬🇧 Быстрый ответ на английском</label>
-
-            <div className="seller-autoreply-quick-buttons">
-              <button
-                type="button"
-                onClick={() =>
-                  setAutoReplyEng(
-                    "Hello! Thank you for contacting our store. We will reply to you soon.",
-                  )
-                }
-              >
-                🇬🇧 Insert English reply
-              </button>
-            </div>
-
-            <label htmlFor="seller-auto-reply-eng">English auto-reply</label>
-
-            <textarea
-              id="seller-auto-reply-eng"
-              className="seller-autoreply-textarea"
-              value={autoReplyEng}
-              onChange={(e) => setAutoReplyEng(e.target.value)}
-              placeholder="Enter English auto-reply"
-              rows={4}
-              maxLength={1000}
-            />
-
-            <span className="seller-autoreply-counter">
-              {autoReplyEng.length}/1000
+              {autoReplyText.length}/1000
             </span>
 
             <button
@@ -819,28 +767,24 @@ function Sellerprofile() {
               disabled={saving}
             >
               <i className="fa-solid fa-check"></i>
-              {saving ? "Сохранение..." : "Сохранить оба автоответа"}
+              {saving ? "Сохранение..." : "Сохранить автоответ"}
             </button>
 
-            {(business?.autoReplyRus ||
-              business?.autoReplyEng ||
-              business?.autoReply) && (
+            {business?.autoReply && (
               <button
                 type="button"
                 className="seller-autoreply-delete"
                 disabled={saving}
-                onClick={() => {
-                  setAutoReplyRus("");
-                  setAutoReplyEng("");
-                }}
+                onClick={() => setAutoReplyText("")}
               >
-                Очистить оба текста
+                Очистить текст
               </button>
             )}
           </form>
         </div>
       )}
 
+      {/* МОДАЛЬНОЕ ОКНО VIP */}
       {showVip && (
         <div
           className="seller-business-modal-overlay"
@@ -864,12 +808,55 @@ function Sellerprofile() {
                 <i className="fa-solid fa-crown"></i>
               </div>
 
-              <h2>MarketGo VIP</h2>
+              <h2>MarketGo подписка</h2>
               <p>Подписка для вашего магазина</p>
             </div>
 
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
+                margin: "16px 0",
+              }}
+            >
+              {[
+                { type: "pro", name: "PRO", limit: 20 },
+                { type: "vip", name: "VIP PRO", limit: 40 },
+              ].map((plan) => (
+                <button
+                  key={plan.type}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setSelectedPlan(plan.type)}
+                  style={{
+                    padding: 12,
+                    border:
+                      selectedPlan === plan.type
+                        ? "2px solid red"
+                        : "1px solid #ccc",
+                    borderRadius: 0,
+                    background: selectedPlan === plan.type ? "#fff1f1" : "#fff",
+                    color: "#111",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  <strong>{plan.name}</strong>
+                  <p>200 сом / 30 дней</p>
+                  <p>Автоответ</p>
+                  <p>До {plan.limit} товаров</p>
+                  <span>
+                    {selectedPlan === plan.type ? "Выбран" : "Выбрать"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
             <div className="seller-vip-price">
-              <strong>200 сом</strong>
+              <strong>
+                {selectedPlan === "pro" ? "PRO" : "VIP PRO"} · 200 сом
+              </strong>
               <span>30 дней</span>
             </div>
 
@@ -881,7 +868,12 @@ function Sellerprofile() {
               <p>
                 После покупки:{" "}
                 <strong>
-                  {Math.max(0, Number(user?.balance || 0) - VIP_PRICE)} сом
+                  {Math.max(
+                    0,
+                    Number(user?.balance || 0) -
+                      (selectedPlan === "pro" ? PRO_PRICE : VIP_PRICE),
+                  )}{" "}
+                  сом
                 </strong>
               </p>
             </div>
@@ -899,6 +891,7 @@ function Sellerprofile() {
         </div>
       )}
 
+      {/* РЕДАКТИРОВАНИЕ МАГАЗИНА */}
       {showBusiness && (
         <div
           className="seller-business-modal-overlay"
@@ -985,6 +978,7 @@ function Sellerprofile() {
         </div>
       )}
 
+      {/* РЕДАКТИРОВАНИЕ ЛИЧНЫХ ДАННЫХ */}
       {showProfile && (
         <div
           className="seller-business-modal-overlay"

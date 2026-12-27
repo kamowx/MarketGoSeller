@@ -7,6 +7,17 @@ const USERS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/users";
 const BUSINESS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/buisness";
 const PRODUCTS_URL = "https://6af02a41b9925b27ce173abb.mockapi.io/products";
 
+function getProductLimit(business) {
+  const vipDate = new Date(business?.vip).getTime();
+  const isActive =
+    Boolean(business?.vip) && Number.isFinite(vipDate) && vipDate > Date.now();
+
+  if (!isActive) return 10;
+  if (business.subscriptionType === "pro") return 20;
+  if (business.subscriptionType === "vip") return 40;
+  return 10;
+}
+
 function AddNewProducts() {
   const navigate = useNavigate();
 
@@ -25,6 +36,10 @@ function AddNewProducts() {
   const [branches, setBranches] = useState([]);
   const [selectedBranch, setSelectedBranch] = useState("main");
   const [loadingBranches, setLoadingBranches] = useState(true);
+  const [productCount, setProductCount] = useState(0);
+  const [limitLoading, setLimitLoading] = useState(true);
+  const [limitError, setLimitError] = useState(false);
+  const [productLimit, setProductLimit] = useState(10);
 
   useEffect(() => {
     const getBranches = async () => {
@@ -47,7 +62,10 @@ function AddNewProducts() {
           return;
         }
 
-        const businessResponse = await axios.get(BUSINESS_URL);
+        const [businessResponse, productsResponse] = await Promise.all([
+          axios.get(BUSINESS_URL),
+          axios.get(PRODUCTS_URL),
+        ]);
 
         const currentBusiness = businessResponse.data.find(
           (item) => String(item.userId) === String(currentUser.id),
@@ -59,6 +77,13 @@ function AddNewProducts() {
         }
 
         setBusiness(currentBusiness);
+        setProductLimit(getProductLimit(currentBusiness));
+        setProductCount(
+          productsResponse.data.filter(
+            (item) => String(item.userId) === String(currentUser.id),
+          ).length,
+        );
+        setLimitError(false);
 
         const businessBranches = Array.isArray(currentBusiness.fillial)
           ? currentBusiness.fillial
@@ -69,8 +94,10 @@ function AddNewProducts() {
         setBranches(businessBranches);
       } catch (error) {
         console.log("Ошибка получения филиалов:", error);
+        setLimitError(true);
       } finally {
         setLoadingBranches(false);
+        setLimitLoading(false);
       }
     };
 
@@ -159,7 +186,10 @@ function AddNewProducts() {
         return;
       }
 
-      const businessResponse = await axios.get(BUSINESS_URL);
+      const [businessResponse, productsResponse] = await Promise.all([
+        axios.get(BUSINESS_URL),
+        axios.get(PRODUCTS_URL),
+      ]);
 
       const currentBusiness = businessResponse.data.find(
         (item) => String(item.userId) === String(currentUser.id),
@@ -167,6 +197,19 @@ function AddNewProducts() {
 
       if (!currentBusiness) {
         alert("Магазин не найден");
+        return;
+      }
+
+      const currentLimit = getProductLimit(currentBusiness);
+      const currentCount = productsResponse.data.filter(
+        (item) => String(item.userId) === String(currentUser.id),
+      ).length;
+
+      setProductLimit(currentLimit);
+      setProductCount(currentCount);
+
+      if (currentCount >= currentLimit) {
+        alert(`Вы достигли лимита товаров (${currentCount}/${currentLimit})`);
         return;
       }
 
@@ -212,6 +255,7 @@ function AddNewProducts() {
       const response = await axios.post(PRODUCTS_URL, newProduct);
 
       if (response.status === 201) {
+        setProductCount(currentCount + 1);
         alert("Товар успешно добавлен!");
         navigate("/sellerproducts");
       }
@@ -223,6 +267,8 @@ function AddNewProducts() {
       setSaving(false);
     }
   };
+
+  const limitReached = productCount >= productLimit;
 
   return (
     <div className="seller-add-product-page">
@@ -540,16 +586,41 @@ function AddNewProducts() {
           </div>
 
           <div className="seller-add-submit">
+            <p>
+              {limitLoading
+                ? "Проверка лимита товаров..."
+                : limitError
+                  ? "Не удалось проверить лимит товаров"
+                  : `Ваши товары: ${productCount} / ${productLimit}`}
+            </p>
             <button
               type="button"
               onClick={saveProduct}
-              disabled={saving || loadingBranches || !business}
+              disabled={
+                saving ||
+                loadingBranches ||
+                !business ||
+                limitLoading ||
+                limitError ||
+                limitReached
+              }
+              style={
+                limitReached
+                  ? {
+                      backgroundColor: "#bdbdbd",
+                      color: "#666",
+                      cursor: "not-allowed",
+                      opacity: 1,
+                    }
+                  : undefined
+              }
             >
               <i className="fa-solid fa-check"></i>
 
               {saving ? "Сохранение..." : "Сохранить товар"}
             </button>
 
+            {limitReached && <p>Вы достигли лимита товаров</p>}
             <p>Проверьте информацию перед сохранением товара</p>
           </div>
         </div>
