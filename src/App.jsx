@@ -4,6 +4,7 @@ import "bootstrap/dist/js/bootstrap.bundle.min.js";
 import "./App.css";
 
 import Sellersignin from "./screens/sellersignin";
+import Subsusers from "./screens/subsusers";
 import Sellerinfo from "./screens/sellerinfo";
 import Sellerproducts from "./screens/sellerproducts";
 import Sellercheck from "./screens/sellercheck";
@@ -27,6 +28,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Sellersignin />} />
         <Route path="/sellerinfo" element={<Sellerinfo />} />
+        <Route path="/subsusers" element={<Subsusers />} />
 
         <Route path="/sellerproducts" element={<Sellerproducts />} />
         <Route path="/sellercheck" element={<Sellercheck />} />

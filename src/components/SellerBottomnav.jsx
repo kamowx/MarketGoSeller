@@ -18,6 +18,11 @@ function SellerBottomnav() {
         <span>Курьеры</span>
       </NavLink>
 
+      <NavLink to="/subsusers" className="seller-bottom-link">
+        <i className="fa-solid fa-users"></i>
+        <span>Подписчики</span>
+      </NavLink>
+
       <NavLink to="/sellerprofile" className="seller-bottom-link">
         <i className="fa-solid fa-user"></i>
         <span>Профиль</span>
