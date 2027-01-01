@@ -13,8 +13,27 @@ function getProductLimit(business) {
     Boolean(business?.vip) && Number.isFinite(vipDate) && vipDate > Date.now();
 
   if (!isActive) return 10;
-  if (business.subscriptionType === "pro") return 20;
-  if (business.subscriptionType === "vip") return 40;
+
+  const savedLimit = Number(business?.subscriptionProductLimit);
+
+  if (Number.isFinite(savedLimit) && savedLimit > 0) {
+    return savedLimit;
+  }
+
+  if (
+    business.subscriptionType === "pro" ||
+    business.subscriptionType === "PRO"
+  ) {
+    return 20;
+  }
+
+  if (
+    business.subscriptionType === "vip" ||
+    business.subscriptionType === "VIP PRO"
+  ) {
+    return 40;
+  }
+
   return 10;
 }
 

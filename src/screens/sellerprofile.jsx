@@ -5,6 +5,7 @@ import SellerBottomnav from "../components/SellerBottomnav";
 
 const USERS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/users";
 const BUSINESS_URL = "https://6aedd445a677fe0fc14f8ae2.mockapi.io/buisness";
+const TARIFFS_URL = "https://6b37debc8c3b7c2413197428.mockapi.io/pro";
 
 const VIP_PRICE = 200;
 const PRO_PRICE = 200;
@@ -23,6 +24,9 @@ function Sellerprofile() {
   const [showAutoReply, setShowAutoReply] = useState(false);
   const [autoReplyRus, setAutoReplyRus] = useState("");
   const [autoReplyEng, setAutoReplyEng] = useState("");
+
+  const [tariffs, setTariffs] = useState([]);
+  const [selectedTariffId, setSelectedTariffId] = useState("");
 
   const [editingBusiness, setEditingBusiness] = useState({
     name: "",
@@ -85,6 +89,22 @@ function Sellerprofile() {
       let currentBusiness = businessResponse.data.find(
         (item) => String(item.userId) === String(currentUser.id),
       );
+
+      const tariffsResponse = await axios.get(TARIFFS_URL);
+
+      const activeTariffs = Array.isArray(tariffsResponse.data)
+        ? tariffsResponse.data.filter(
+            (item) => item.active === true || item.active === "true",
+          )
+        : [];
+
+      setTariffs(activeTariffs);
+
+      if (activeTariffs.length > 0) {
+        setSelectedTariffId(String(activeTariffs[0].id));
+      } else {
+        setSelectedTariffId("");
+      }
 
       // Проверяем окончание VIP
       if (currentBusiness?.vip) {
@@ -342,17 +362,15 @@ function Sellerprofile() {
   const buyVip = async () => {
     if (!user || !business || saving) return;
 
-    const selectedPrice = selectedPlan === "pro" ? PRO_PRICE : VIP_PRICE;
-    const selectedLimit = selectedPlan === "pro" ? 20 : 40;
-    const selectedName = selectedPlan === "pro" ? "PRO" : "VIP PRO";
-
     try {
       setSaving(true);
 
-      const [usersResponse, businessResponse] = await Promise.all([
-        axios.get(USERS_URL),
-        axios.get(BUSINESS_URL),
-      ]);
+      const [usersResponse, businessResponse, tariffsResponse] =
+        await Promise.all([
+          axios.get(USERS_URL),
+          axios.get(BUSINESS_URL),
+          axios.get(TARIFFS_URL),
+        ]);
 
       const uid = localStorage.getItem("uid")?.replaceAll('"', "");
 
@@ -366,8 +384,38 @@ function Sellerprofile() {
         (item) => String(item.id) === String(business.id),
       );
 
+      const freshTariff = Array.isArray(tariffsResponse.data)
+        ? tariffsResponse.data.find(
+            (item) =>
+              String(item.id) === String(selectedTariffId) &&
+              (item.active === true || item.active === "true"),
+          )
+        : null;
+
       if (!freshUser || !freshBusiness) {
         alert("Не удалось найти данные продавца или магазина");
+        return;
+      }
+
+      if (!freshTariff) {
+        alert("Выбранный тариф больше недоступен");
+        return;
+      }
+
+      const selectedPrice = Number(freshTariff.price);
+      const selectedLimit = Number(freshTariff.productLimit);
+      const selectedDuration = Number(freshTariff.duration);
+      const selectedName = freshTariff.name;
+
+      if (
+        !Number.isFinite(selectedPrice) ||
+        !Number.isFinite(selectedLimit) ||
+        !Number.isFinite(selectedDuration) ||
+        selectedPrice < 0 ||
+        selectedLimit < 0 ||
+        selectedDuration <= 0
+      ) {
+        alert("У выбранного тарифа некорректные данные");
         return;
       }
 
@@ -409,7 +457,7 @@ function Sellerprofile() {
           : now;
 
       const vipEndDate = new Date(vipStartDate);
-      vipEndDate.setDate(vipEndDate.getDate() + VIP_DAYS);
+      vipEndDate.setDate(vipEndDate.getDate() + selectedDuration);
 
       // Списываем деньги с продавца
       const sellerResponse = await axios.put(`${USERS_URL}/${freshUser.id}`, {
@@ -417,7 +465,7 @@ function Sellerprofile() {
         balance: sellerBalance - selectedPrice,
       });
 
-      // Начис деньги админ
+      // Начисляем деньги админу
       try {
         await axios.put(`${USERS_URL}/${admin.id}`, {
           ...admin,
@@ -432,14 +480,18 @@ function Sellerprofile() {
         throw adminError;
       }
 
-      // Сохра дату окончания VIP
+      // Сохраняем дату окончания VIP
       try {
         const businessUpdate = await axios.put(
           `${BUSINESS_URL}/${freshBusiness.id}`,
           {
             ...freshBusiness,
             vip: vipEndDate.toISOString(),
-            subscriptionType: selectedPlan,
+            subscriptionType: selectedName,
+            subscriptionTariffId: freshTariff.id,
+            subscriptionName: selectedName,
+            subscriptionProductLimit: selectedLimit,
+            subscriptionPrice: selectedPrice,
           },
         );
 
@@ -448,10 +500,10 @@ function Sellerprofile() {
         setShowVip(false);
 
         alert(
-          `${selectedName} успешно куплен на 30 дней! Доступно товаров: ${selectedLimit}`,
+          `${selectedName} успешно куплен на ${selectedDuration} дней! Доступно товаров: ${selectedLimit}`,
         );
       } catch (vipError) {
-        // Возвра деньги
+        // Возвращаем деньги
         await axios.put(`${USERS_URL}/${freshUser.id}`, {
           ...sellerResponse.data,
           balance: sellerBalance,
@@ -581,7 +633,7 @@ function Sellerprofile() {
               <span>Подписка</span>
               <h3>
                 {vipActive
-                  ? `${business?.subscriptionType === "pro" ? "PRO" : "VIP PRO"} до ${formatVipDate(business.vip)} · ${business?.subscriptionType === "pro" ? 20 : 40} товаров`
+                  ? `${business?.subscriptionName || business?.subscriptionType || "VIP PRO"} до ${formatVipDate(business.vip)} · ${business?.subscriptionProductLimit ?? 40} товаров`
                   : "Не активен"}
               </h3>
             </div>
@@ -631,11 +683,15 @@ function Sellerprofile() {
 
                   <p>
                     {vipActive
-                      ? `${business?.subscriptionType === "pro" ? "PRO" : "VIP PRO"} действует до ${formatVipDate(business.vip)}`
-                      : "Выберите подписку для магазина на 30 дней."}
+                      ? `${business?.subscriptionName || business?.subscriptionType || "VIP PRO"} действует до ${formatVipDate(business.vip)}`
+                      : "Выберите подписку для магазина."}
                   </p>
 
-                  <strong>200 сом / 30 дней</strong>
+                  <strong>
+                    {vipActive
+                      ? `${business?.subscriptionPrice ?? ""} сом`
+                      : "Доступные тарифы"}
+                  </strong>
                 </div>
 
                 <button
@@ -891,81 +947,107 @@ function Sellerprofile() {
               <p>Подписка для вашего магазина</p>
             </div>
 
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 10,
-                margin: "16px 0",
-              }}
-            >
-              {[
-                { type: "pro", name: "PRO", limit: 20 },
-                { type: "vip", name: "VIP PRO", limit: 40 },
-              ].map((plan) => (
-                <button
-                  key={plan.type}
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setSelectedPlan(plan.type)}
-                  style={{
-                    padding: 12,
-                    border:
-                      selectedPlan === plan.type
-                        ? "2px solid red"
-                        : "1px solid #ccc",
-                    borderRadius: 0,
-                    background: selectedPlan === plan.type ? "#fff1f1" : "#fff",
-                    color: "#111",
-                    textAlign: "left",
-                    cursor: "pointer",
-                  }}
-                >
-                  <strong>{plan.name}</strong>
-                  <p>200 сом / 30 дней</p>
-                  <p>Автоответ</p>
-                  <p>До {plan.limit} товаров</p>
-                  <span>
-                    {selectedPlan === plan.type ? "Выбран" : "Выбрать"}
-                  </span>
-                </button>
-              ))}
-            </div>
+            {tariffs.length > 0 ? (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                  gap: 10,
+                  margin: "16px 0",
+                }}
+              >
+                {tariffs.map((plan) => (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setSelectedTariffId(String(plan.id))}
+                    style={{
+                      padding: 12,
+                      border:
+                        selectedTariffId === String(plan.id)
+                          ? "2px solid red"
+                          : "1px solid #ccc",
+                      borderRadius: 0,
+                      background:
+                        selectedTariffId === String(plan.id)
+                          ? "#fff1f1"
+                          : "#fff",
+                      color: "#111",
+                      textAlign: "left",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <strong>{plan.name}</strong>
+                    <p>
+                      {plan.price} сом / {plan.duration} дней
+                    </p>
+                    <p>Автоответ</p>
+                    <p>До {plan.productLimit} товаров</p>
+                    <span>
+                      {selectedTariffId === String(plan.id)
+                        ? "Выбран"
+                        : "Выбрать"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p>Сейчас нет активных тарифов.</p>
+            )}
 
-            <div className="seller-vip-price">
-              <strong>
-                {selectedPlan === "pro" ? "PRO" : "VIP PRO"} · 200 сом
-              </strong>
-              <span>30 дней</span>
-            </div>
+            {(() => {
+              const selectedTariff = tariffs.find(
+                (item) => String(item.id) === String(selectedTariffId),
+              );
 
-            <div className="seller-vip-payment-info">
-              <p>
-                Ваш баланс: <strong>{user?.balance ?? 0} сом</strong>
-              </p>
+              return (
+                <>
+                  <div className="seller-vip-price">
+                    <strong>
+                      {selectedTariff
+                        ? `${selectedTariff.name} · ${selectedTariff.price} сом`
+                        : "Нет доступных тарифов"}
+                    </strong>
+                    <span>
+                      {selectedTariff ? `${selectedTariff.duration} дней` : ""}
+                    </span>
+                  </div>
 
-              <p>
-                После покупки:{" "}
-                <strong>
-                  {Math.max(
-                    0,
-                    Number(user?.balance || 0) -
-                      (selectedPlan === "pro" ? PRO_PRICE : VIP_PRICE),
-                  )}{" "}
-                  сом
-                </strong>
-              </p>
-            </div>
+                  <div className="seller-vip-payment-info">
+                    <p>
+                      Ваш баланс: <strong>{user?.balance ?? 0} сом</strong>
+                    </p>
 
-            <button
-              type="button"
-              className="seller-business-modal-save"
-              onClick={buyVip}
-              disabled={saving}
-            >
-              <i className="fa-solid fa-check"></i>
-              {saving ? "Оплата..." : "Оплатить 200 сом"}
-            </button>
+                    <p>
+                      После покупки:{" "}
+                      <strong>
+                        {Math.max(
+                          0,
+                          Number(user?.balance || 0) -
+                            Number(selectedTariff?.price || 0),
+                        )}{" "}
+                        сом
+                      </strong>
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="seller-business-modal-save"
+                    onClick={buyVip}
+                    disabled={saving || !selectedTariff}
+                  >
+                    <i className="fa-solid fa-check"></i>
+                    {saving
+                      ? "Оплата..."
+                      : selectedTariff
+                        ? `Оплатить ${selectedTariff.price} сом`
+                        : "Нет активных тарифов"}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
